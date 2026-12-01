@@ -193,6 +193,8 @@ test("Log a break: time away is taken off today's hours", async () => {
   const days = [{}, { in: 420, out: 930 }, { in: 420, out: 990 }, { in: 420, out: 600 }, {}, {}, {}];
   const page = await tsPage({}, withSaved({ week: { sunday: "2026-03-01", days } }));
   assert.equal(await text(page, "#todayHrs"), "3.0");
+  assert.equal(await text(page, "#fullOut"), "3:27 PM");
+  assert.equal(await text(page, "#evenOut"), "2:27 PM");
   await page.click("#breakBtn");
   await page.fill("#bk-out", "08:00");
   await page.check("#bk-at");
@@ -203,6 +205,8 @@ test("Log a break: time away is taken off today's hours", async () => {
   await page.waitForSelector(".modal", { state: "detached" });
   assert.equal(await text(page, "#todayHrs"), "2.5");
   assert.equal(await page.locator("#days .day").nth(3).locator(".flost").inputValue(), "0.5");
+  assert.equal(await text(page, "#fullOut"), "3:57 PM", "8-hour clock out moves 30 minutes later");
+  assert.equal(await text(page, "#evenOut"), "2:57 PM", "even clock out moves 30 minutes later");
   await page.context().close();
 });
 

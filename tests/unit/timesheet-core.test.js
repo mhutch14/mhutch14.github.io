@@ -225,6 +225,21 @@ test("targets: 8-hour, even (on pace) and planned clock-out for today", () => {
   assert.ok(Math.abs(T.prog - 180 / 510) < 1e-9, "progress toward the planned time");
 });
 
+test("targets: a logged break pushes the 8-hour, even and planned times out by the break", () => {
+  const w = MARCH(); w.days[3].lost = 0.5;                  // Wednesday: away 30 minutes
+  const days = C.weekDays(w, LUNCH, {});
+  assert.equal(days[3].paid, 2.5);
+  const ahead = C.r1(C.weekTotal(days) - 3 * 8);           // 19.5 of 24
+  assert.equal(ahead, -4.5);
+  const T = C.targets(days[3], ahead, t(10), t(15, 30), false, LUNCH);
+  assert.equal(C.fmt12(T.full), "3:57 PM", "30 minutes later than 3:27 without the break");
+  assert.equal(T.fullH, 8, "8.0 paid hours at that time, after the break");
+  assert.equal(T.need, 7);
+  assert.equal(C.fmt12(T.even), "2:57 PM", "30 minutes later than 2:27 without the break");
+  assert.equal(T.evenH, 7);
+  assert.equal(T.planH, 7.5, "leaving at 3:30 gives 8.0 minus the 0.5 break");
+});
+
 test("targets: when you're already ahead, Even says so", () => {
   const w = week("2026-03-01", [{}, { in: t(6), out: t(17) }, { in: t(6), out: t(17) }, { in: t(7), out: t(10) }, {}, {}, {}]);
   const days = C.weekDays(w, LUNCH, {});

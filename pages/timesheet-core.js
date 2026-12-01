@@ -217,15 +217,17 @@ const TimeCore = (() => {
 
   /* ---- clock-out targets for today ---- */
   // td: today's entry from weekDays; ahead: week hours vs. 8 h/day so far; nm: now (minutes)
+  // Logged breaks (td.d.lost) come off paid hours, so each target needs that much more time on the clock.
   function targets(td, ahead, nm, planDept, planWTL, lunch) {
     if (!td || td.d.in == null) return null;
-    const inM = td.d.in, w = td.d.wtl, T = {};
-    T.full = calcMinTime(inM, DAY_H, w, lunch); T.fullH = T.full != null ? r1(calcHrs(inM, T.full, w, lunch)) : null;
+    const inM = td.d.in, w = td.d.wtl, lost = td.d.lost || 0, T = {};
+    const paidAt = (out, wtl) => r1(calcHrs(inM, out, wtl, lunch) - lost);
+    T.full = calcMinTime(inM, r1(DAY_H + lost), w, lunch); T.fullH = T.full != null ? paidAt(T.full, w) : null;
     T.need = r1((td.paid || 0) - ahead);
-    const raw = calcMinTime(inM, T.need, w, lunch);
+    const raw = calcMinTime(inM, r1(T.need + lost), w, lunch);
     T.evenState = raw == null ? (T.need > 0.001 ? 'unreachable' : 'ahead') : (nm > raw ? 'ahead' : 'time');
-    T.even = T.evenState === 'time' ? raw : null; T.evenH = T.even != null ? r1(calcHrs(inM, T.even, w, lunch)) : null;
-    T.planH = planDept != null ? r1(calcHrs(inM, planDept, planWTL, lunch)) : null;
+    T.even = T.evenState === 'time' ? raw : null; T.evenH = T.even != null ? paidAt(T.even, w) : null;
+    T.planH = planDept != null ? paidAt(planDept, planWTL) : null;
     T.prog = planDept > inM ? Math.min(1, Math.max(0, (nm - inM) / (planDept - inM))) : 0;
     return T;
   }

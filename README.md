@@ -32,7 +32,7 @@ Ported from Mark's Excel time-sheet workbook. Hours are counted in tenths of an 
 - **First visit:** enter your start (hire) date, lunch start and (optionally) PTO balance, or tap *Use defaults*.
 - **Dashboard:** **Clock in** stamps today's In time and keeps Out at the current time until you tap **Stop**. Resuming after a gap offers to log it as a break. **WTL** (working through lunch) skips the 30-minute lunch deduction; the **WTL all week** switch on the week card turns it on for every day and makes new weeks start that way (also in Settings). Every day's In/Out, WTL and break hours can be edited.
 - **Week:** total, remaining to 40, and ahead/behind an 8-hour-a-day pace. Holidays fill in as 8 paid hours (tap *I worked this day* to count real hours instead).
-- **Clock-out targets:** when you reach 8.0 hours today, the earliest you can leave and stay on pace, and the hours you'd have at a planned time.
+- **Clock-out targets:** when you reach 8.0 hours today, the earliest you can leave and stay on pace, and the hours you'd have at a planned time. Logged breaks push these later by the time you were away.
 - **PTO:** your bank, next accrual date and amount (by years of service), max bank and history. When an accrual date passes, a banner asks before adding it.
 - **New week:** on Sunday the last week is archived; if it's under 40 hours you're asked whether to cover it with PTO. A floatable holiday in a week with 44+ paid hours is banked.
 - **Archive, Planner, Holidays, Settings** tabs: daily history with charts and CSV import/export; a Mon–Fri schedule planner; editable holiday dates per year; backup/restore and reset.
@@ -185,7 +185,7 @@ npm run test:all
 ```
 
 What's covered:
-- **Unit tests (45):** TimeSheet hours (lunch, WTL and WTL all week, tenths, breaks, holidays), clock-out targets (8-hour, even, plan), PTO accrual dates, amounts, pending/add and the cap, holiday dates and floating, closing out a week (short week and PTO, full week, floated holiday), archive rows, the planner, pasted-row import, and loading older saved data; budget number parsing, money formatting, due-date status (late, today, soon, later, short months), totals, progress bars, adding purchases without rounding drift, and import checking (valid files, bad files, trimming, clamping).
+- **Unit tests (46):** TimeSheet hours (lunch, WTL and WTL all week, tenths, breaks, holidays), clock-out targets (8-hour, even, plan, and with a logged break), PTO accrual dates, amounts, pending/add and the cap, holiday dates and floating, closing out a week (short week and PTO, full week, floated holiday), archive rows, the planner, pasted-row import, and loading older saved data; budget number parsing, money formatting, due-date status (late, today, soon, later, short months), totals, progress bars, adding purchases without rounding drift, and import checking (valid files, bad files, trimming, clamping).
 - **Browser tests (61):**
   - Every page loads with no errors and has the shared nav and footer.
   - The home page leads with "Odds & Ends" and the tools; the resume keeps Mark's name as its heading.
