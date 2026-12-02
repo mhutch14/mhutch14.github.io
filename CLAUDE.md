@@ -1,6 +1,6 @@
 # mhutch14.github.io
 
-Mark's personal website, "Odds & Ends", served by GitHub Pages from the `master` branch at https://mhutch14.github.io. It's mainly day-to-day life tools, each with a short name (TimeSheet = work hours & PTO, Ledger = budget, Mise = meal plan), plus a resume section. Mark's name is the heading only on the resume page; the nav brand and home heading are "Odds & Ends".
+Mark's personal website, "Odds & Ends", served by GitHub Pages from the `master` branch at https://mhutch14.github.io. It's mainly day-to-day life tools, each with a short name (Waypoint = travel card picker, TimeSheet = work hours & PTO, Ledger = budget, Mise = meal plan), plus a resume section. Mark's name is the heading only on the resume page; the nav brand and home heading are "Odds & Ends".
 
 ## Site map
 
@@ -37,6 +37,10 @@ Keep the `/pages/` URL for life tools: Supabase sign-in redirects and bookmarks 
 1. Create `pages/<short-name>.html` following "Every page".
 2. Give it a short name (like Ledger or Mise) with a plain description beside it. Add a card at the top of the list in `pages/index.html` (name, date, one-line description, tags, arrow). Also add it to the Tools grid on the home page, `index.html`.
 3. New tools start with clearly labeled example data, never invented personal figures.
+
+## Waypoint card data
+
+`pages/waypoint-data.js` is a hand-maintained snapshot of card terms and airline transfer partners. Keep every fact's `checked` date honest, mark anything the sources disagree on `status: "unconfirmed"` with a note, link each card and program to the bank's official page, and never present it as financial advice. The banks' sites are blocked in the Default cloud environment; the "mhutch14.github.io" environment allows them, for checking terms against official pages.
 
 ## Privacy
 

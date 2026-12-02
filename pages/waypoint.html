@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<!--
+  Waypoint (/pages/waypoint.html): travel credit card picker, card comparison and airline lookup.
+  Data: waypoint-data.js (hand-maintained snapshot with checked dates). Logic: waypoint-core.js
+  (unit tested). Answers are kept in this browser only (localStorage); nothing is sent anywhere.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Waypoint · Travel Card Picker</title>
+<meta name="description" content="Pick a starter travel credit card, compare cards by bank, and see which cards earn miles on your airline.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/site.css?v=5">
+<script src="/assets/theme.js?v=1"></script>
+<style>
+.page{--maxw:1100px}
+.notice{background:var(--surface);border-radius:var(--radius);padding:14px 18px;color:var(--muted);font-size:14px;margin:0 0 20px;line-height:1.5}
+.notice b{color:var(--fg);font-weight:600}
+.notice.old{background:var(--warn-soft);color:var(--warn)}
+.tabs{display:flex;gap:4px;background:var(--surface);border-radius:980px;padding:4px;width:max-content;max-width:100%;overflow-x:auto;margin-bottom:22px}
+.tabs button{border:0;background:transparent;color:var(--muted);padding:7px 16px;border-radius:980px;cursor:pointer;font:inherit;font-size:14px;font-weight:500;white-space:nowrap}
+.tabs button:hover{color:var(--fg)}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.tab[hidden]{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--surface);border-radius:var(--radius);padding:22px}
+.box h2{font-size:19px;margin:0 0 4px}
+.hint{color:var(--muted);font-size:13px;margin:0 0 12px}
+.spend{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
+label.f input,label.f select{font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1px solid transparent;border-radius:10px;padding:8px 10px;min-width:0;width:100%}
+label.f input:focus,label.f select:focus{outline:none;border-color:var(--accent)}
+.money{position:relative}.money::before{content:"$";position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:15px}
+label.f .money input{padding-left:22px}
+.sec{margin-top:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 11px;border-radius:980px;background:var(--bg);color:var(--fg);cursor:pointer;user-select:none;border:1px solid transparent}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip:has(input:checked){background:var(--accent);color:var(--on-accent)}
+.chip:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.result{background:var(--surface);border-radius:var(--radius);padding:20px 22px;margin-bottom:12px}
+.result .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.result h3{margin:0;font-size:19px;font-weight:600;letter-spacing:-.015em}
+.result .rank{color:var(--muted);font-size:13px;font-weight:500}
+.result .big{font-size:28px;font-weight:600;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.result .big small{font-size:13px;color:var(--muted);font-weight:400;margin-left:4px;letter-spacing:0}
+.result ul{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:14px}
+.result ul li{margin:3px 0}
+.result .warn{color:var(--warn)}
+.result .meta{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px;color:var(--muted)}
+.badge{display:inline-block;font-size:12px;font-weight:500;padding:2px 9px;border-radius:980px;background:var(--warn-soft);color:var(--warn)}
+.empty{color:var(--muted);background:var(--surface);border-radius:var(--radius);padding:22px}
+.more{margin-top:6px}
+.filters .chip{background:var(--surface)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.tablewrap{overflow-x:auto;background:var(--surface);border-radius:var(--radius)}
+table.cmp{border-collapse:collapse;width:100%;font-size:14px;min-width:820px}
+.cmp th,.cmp td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+.cmp th{font-size:12px;color:var(--muted);font-weight:500}
+.cmp tr:last-child td{border-bottom:0}
+.cmp td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cmp td.hi{font-weight:600}
+.sub{color:var(--muted);font-size:12px}
+.air-pick{max-width:420px;margin-bottom:16px}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row b{font-weight:600}
+.row .ratio{font-variant-numeric:tabular-nums;font-weight:600}
+.row .cards{color:var(--muted);font-size:14px;flex-basis:100%}
+.method{color:var(--muted);font-size:13px;margin-top:28px;max-width:75ch}
+</style>
+</head>
+<body>
+<nav class="site-nav" style="--maxw:1100px" aria-label="Site">
+  <a class="brand" href="/">Odds &amp; Ends</a>
+  <div class="links"><a href="/">Home</a><a href="/pages/" aria-current="page">Tools</a><a href="/resume/">Resume</a></div>
+</nav>
+
+<main class="page">
+  <header class="page-head">
+    <div class="eyebrow">Travel card picker</div>
+    <h1>Waypoint</h1>
+    <p class="sub">Find a good first travel card, compare cards by bank, and see which cards earn miles on the airlines you fly.</p>
+  </header>
+
+  <p class="notice" id="notice"></p>
+
+  <div class="tabs" role="tablist" aria-label="Waypoint sections">
+    <button role="tab" id="t-pick" aria-controls="p-pick" aria-selected="true">Card picker</button>
+    <button role="tab" id="t-compare" aria-controls="p-compare" aria-selected="false">Compare</button>
+    <button role="tab" id="t-air" aria-controls="p-air" aria-selected="false">Airlines</button>
+  </div>
+
+  <!-- ===== Card picker ===== -->
+  <section class="tab" id="p-pick" role="tabpanel" aria-labelledby="t-pick">
+    <div class="grid">
+      <form class="box" id="profile" autocomplete="off">
+        <h2>About you</h2>
+        <p class="hint">Rough monthly spending is enough. Your answers stay in this browser.</p>
+        <div class="spend">
+          <label class="f">Dining<span class="money"><input type="number" min="0" step="10" name="dining" inputmode="decimal"></span></label>
+          <label class="f">Groceries<span class="money"><input type="number" min="0" step="10" name="groceries" inputmode="decimal"></span></label>
+          <label class="f">Flights<span class="money"><input type="number" min="0" step="10" name="flights" inputmode="decimal"></span></label>
+          <label class="f">Hotels<span class="money"><input type="number" min="0" step="10" name="hotels" inputmode="decimal"></span></label>
+          <label class="f">Gas<span class="money"><input type="number" min="0" step="10" name="gas" inputmode="decimal"></span></label>
+          <label class="f">Everything else<span class="money"><input type="number" min="0" step="10" name="other" inputmode="decimal"></span></label>
+          <label class="f">Rent or mortgage<span class="money"><input type="number" min="0" step="50" name="rent" inputmode="decimal"></span></label>
+        </div>
+        <div class="sec">
+          <div class="lede" style="margin:0 0 8px;font-size:13px">Airlines you fly or want to fly</div>
+          <div class="chips" id="airChips"></div>
+        </div>
+        <div class="sec two">
+          <label class="f">Highest annual fee you'd pay
+            <select name="feeMax"><option value="0">$0</option><option value="100">Up to $100</option><option value="400" selected>Up to $400</option><option value="800">Up to $800</option><option value="99999">Any</option></select></label>
+          <label class="f">Cards opened in last 24 months
+            <input type="number" min="0" max="30" step="1" name="recentCards" inputmode="numeric"></label>
+        </div>
+        <div class="sec"><button class="btn" type="button" id="reset">Clear answers</button></div>
+      </form>
+      <div>
+        <div id="results" aria-live="polite"></div>
+        <button class="btn more" type="button" id="showAll" hidden>Show all cards</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Compare ===== -->
+  <section class="tab" id="p-compare" role="tabpanel" aria-labelledby="t-compare" hidden>
+    <div class="filters" id="bankChips"></div>
+    <div class="tablewrap"><table class="cmp" id="cmpTable">
+      <thead><tr><th>Card</th><th>Annual fee</th><th class="n">Dining</th><th class="n">Groceries</th><th class="n">Flights</th><th class="n">Hotels</th><th class="n">Gas</th><th class="n">Other</th><th class="n">Rent</th><th>Typical sign-up bonus</th></tr></thead>
+      <tbody></tbody></table></div>
+    <p class="hint" style="margin-top:10px">Points or miles per $1 when you pay directly (not through a bank's travel site). Bold marks a bonus category (above the card's base rate).</p>
+  </section>
+
+  <!-- ===== Airlines ===== -->
+  <section class="tab" id="p-air" role="tabpanel" aria-labelledby="t-air" hidden>
+    <label class="f air-pick">Airline<select id="airSelect"></select></label>
+    <div class="box" id="airOut"></div>
+  </section>
+
+  <p class="method" id="method"></p>
+</main>
+
+<footer class="site-foot" style="--maxw:1100px"><span>Odds &amp; Ends · Mark Hutchinson</span><span><a href="/">Home</a> · <a href="/pages/">Tools</a></span></footer>
+
+<script src="waypoint-data.js?v=1"></script>
+<script src="waypoint-core.js?v=1"></script>
+<script>
+'use strict';
+const D = window.WAYPOINT_DATA, W = window.WaypointCore;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+const longDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
+const todayStr = () => { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };
+const KEY = 'waypoint.answers.v1';
+const EXAMPLE = { spend: { dining: 400, groceries: 500, flights: 150, hotels: 100, gas: 150, other: 1000, rent: 0 }, airlines: [], feeMax: 400, recentCards: 1 };
+const issuerFor = c => D.banks[c.bank];
+const earnsOn = c => c.cobrand ? `${D.airlines[c.cobrand].name} miles` : D.programs[c.program].name;
+const unconfirmed = c => c.status === 'unconfirmed' ? `<span class="badge" title="${esc(c.statusNote || '')}">Unconfirmed</span> <span>${esc(c.statusNote || '')}</span>` : '';
+const checkLink = c => `<a href="${esc(c.url)}" target="_blank" rel="noopener">Check on ${esc(issuerFor(c))}'s page ↗</a>`;
+
+/* ---------- notice: how fresh the data is ---------- */
+const old = W.stale(D.checked, todayStr());
+$('#notice').className = 'notice' + (old ? ' old' : '');
+$('#notice').innerHTML = `${old ? '<b>These card details may be out of date.</b> ' : ''}Card details last checked <b>${longDate(D.checked)}</b>. Offers and transfer partners change often, so confirm on the bank's page before you apply or move points. This is a comparison tool, not financial advice.`;
+$('#method').innerHTML = `How this works: ${esc(D.method)} Yearly value uses rough planning values of ${Object.entries(D.pointValue).filter(([k]) => k !== 'cobrand').map(([k, v]) => `${v}¢ (${esc(D.banks[k])})`).join(', ')} per point and ${D.pointValue.cobrand}¢ per airline mile; sign-up bonuses and credits are listed but not counted, since they depend on the person.`;
+
+/* ---------- tabs ---------- */
+const tabs = [['t-pick', 'p-pick'], ['t-compare', 'p-compare'], ['t-air', 'p-air']];
+function showTab(id) {
+  tabs.forEach(([t, p]) => { const on = t === id; $('#' + t).setAttribute('aria-selected', on); $('#' + p).hidden = !on; });
+  try { localStorage.setItem('waypoint.tab', id); } catch (_) { }
+}
+tabs.forEach(([t]) => $('#' + t).addEventListener('click', () => showTab(t)));
+
+/* ---------- picker ---------- */
+const form = $('#profile');
+$('#airChips').innerHTML = W.airlineList(D).map(id =>
+  `<label class="chip"><input type="checkbox" name="air" value="${id}">${esc(D.airlines[id].name)}</label>`).join('');
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.spend) return s; } catch (_) { }
+  return JSON.parse(JSON.stringify(EXAMPLE));
+}
+function fill(p) {
+  W.CATS.forEach(c => { form.elements[c].value = p.spend[c] || ''; });
+  form.querySelectorAll('input[name=air]').forEach(i => { i.checked = p.airlines.includes(i.value); });
+  form.elements.feeMax.value = String(p.feeMax); if (!form.elements.feeMax.value) form.elements.feeMax.value = '400';
+  form.elements.recentCards.value = p.recentCards || 0;
+}
+function read() {
+  const spend = {}; W.CATS.forEach(c => { spend[c] = Math.max(0, parseFloat(form.elements[c].value) || 0); });
+  return { spend, airlines: [...form.querySelectorAll('input[name=air]:checked')].map(i => i.value),
+    feeMax: Number(form.elements.feeMax.value), recentCards: Math.max(0, parseInt(form.elements.recentCards.value, 10) || 0) };
+}
+let showAll = false;
+function renderPicks() {
+  const p = read();
+  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (_) { }
+  const list = W.recommend(p, D), shown = showAll ? list : list.slice(0, 3);
+  const out = $('#results');
+  if (!list.length) { out.innerHTML = '<p class="empty">No cards fit that annual fee. Try a higher limit.</p>'; $('#showAll').hidden = true; return; }
+  let intro = '';
+  if (p.airlines.length && !list[0].fits.length) intro = '<p class="empty">None of the cards within your fee limit reach those airlines. Try a higher fee limit, or check the Airlines tab.</p>';
+  out.innerHTML = intro + shown.map((r, i) => `
+    <article class="result" data-card="${r.card.id}">
+      <div class="top"><h3>${esc(r.card.name)}</h3><span class="rank">${i === 0 ? 'Best fit' : '#' + (i + 1)}</span></div>
+      <div class="big">${money(r.net)}<small>a year after the fee</small></div>
+      <ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join('')}${r.warnings.map(x => `<li class="warn">${esc(x)}</li>`).join('')}
+        <li>Earns ${esc(earnsOn(r.card))} · ${esc(r.card.bonus)} sign-up bonus</li>
+        ${r.card.notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="meta">${checkLink(r.card)} ${unconfirmed(r.card)}</div>
+    </article>`).join('');
+  $('#showAll').hidden = list.length <= 3;
+  $('#showAll').textContent = showAll ? 'Show top 3' : `Show all ${list.length} cards`;
+}
+form.addEventListener('input', renderPicks);
+form.addEventListener('change', renderPicks);
+$('#showAll').addEventListener('click', () => { showAll = !showAll; renderPicks(); });
+$('#reset').addEventListener('click', () => { fill(JSON.parse(JSON.stringify(EXAMPLE))); renderPicks(); });
+
+/* ---------- compare ---------- */
+const bankSel = new Set();
+$('#bankChips').innerHTML = '<span class="hint" style="margin:0">Banks:</span>' + Object.entries(D.banks).map(([id, n]) =>
+  `<label class="chip"><input type="checkbox" value="${id}">${esc(n)}</label>`).join('');
+$('#bankChips').addEventListener('change', e => { e.target.checked ? bankSel.add(e.target.value) : bankSel.delete(e.target.value); renderCompare(); });
+function renderCompare() {
+  const cats = ['dining', 'groceries', 'flights', 'hotels', 'gas', 'other', 'rent'];
+  $('#cmpTable tbody').innerHTML = W.compare(D, { banks: [...bankSel] }).map(c => {
+    const rates = cats.map(k => W.rate(c, k)), base = c.earn.other;
+    return `<tr data-card="${c.id}"><td><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a><div class="sub">${esc(earnsOn(c))}</div>${c.status === 'unconfirmed' ? '<span class="badge" title="' + esc(c.statusNote || '') + '">Unconfirmed</span>' : ''}</td>
+      <td class="n">${c.fee ? money(c.fee) : '$0'}</td>
+      ${rates.map(v => `<td class="n${v > base ? ' hi' : ''}">${v ? v + 'x' : '—'}</td>`).join('')}
+      <td class="sub">${esc(c.bonus)}</td></tr>`;
+  }).join('');
+}
+
+/* ---------- airlines ---------- */
+const airSel = $('#airSelect');
+airSel.innerHTML = W.airlineList(D).map(id => `<option value="${id}">${esc(D.airlines[id].name)} (${esc(D.airlines[id].program)})</option>`).join('');
+function renderAir() {
+  const o = W.airlineOptions(airSel.value, D), a = o.airline;
+  const rows = o.transfers.map(t => `<div class="row" data-program="${t.program}"><b>${esc(t.programName)}</b>
+      <span><span class="ratio">${t.milesPer1000.toLocaleString('en-US')}</span> miles per 1,000 points <span class="sub">(${esc(t.ratioText)})</span>
+      ${t.status === 'unconfirmed' ? ' <span class="badge" title="' + esc(t.note) + '">Unconfirmed</span>' : ''}</span>
+      <span class="cards">Cards: ${t.cards.map(c => esc(c.name)).join(', ') || '—'}${t.note ? ' · ' + esc(t.note) : ''}</span></div>`).join('');
+  const co = o.cobrands.map(c => `<div class="row" data-card="${c.id}"><b>${esc(c.name)}</b><span>Earns ${esc(a.name)} miles directly · ${c.fee ? money(c.fee) : '$0'} a year</span>
+      <span class="cards">${c.notes.map(esc).join(' · ')}</span></div>`).join('');
+  $('#airOut').innerHTML = `<h2>${esc(a.name)} ${esc(a.program)}</h2>
+    <p class="hint">${a.alliance !== 'none' ? esc(a.alliance) + ' member, so its miles can also book partner airlines in the alliance.' : 'Not in an airline alliance.'}</p>
+    ${rows || '<p class="hint">No bank points program in this list transfers to ' + esc(a.name) + '.</p>'}
+    ${co ? '<h2 style="margin-top:18px">Airline credit cards</h2>' + co : ''}`;
+  try { localStorage.setItem('waypoint.air', airSel.value); } catch (_) { }
+}
+airSel.addEventListener('change', renderAir);
+
+/* ---------- start ---------- */
+fill(load()); renderPicks(); renderCompare();
+try { const a = localStorage.getItem('waypoint.air'); if (a && D.airlines[a]) airSel.value = a; } catch (_) { }
+renderAir();
+try { const t = localStorage.getItem('waypoint.tab'); if (t && tabs.some(x => x[0] === t)) showTab(t); } catch (_) { }
+</script>
+</body>
+</html>

@@ -22,7 +22,6 @@
 .section-head a{font-size:14px;font-weight:500}
 .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 @media (max-width:700px){.tools{grid-template-columns:minmax(0,1fr)}}
-@media (min-width:900px){.tools{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tools a.card{height:100%;padding:24px;grid-template-rows:auto auto 1fr}
 .tools a.card b{font-size:24px}
 .tools a.card .kind{grid-column:1;color:var(--fg);font-weight:500;font-size:15px}
@@ -43,12 +42,19 @@
   <section class="hero">
     <div class="eyebrow">Everyday tools</div>
     <h1>Odds &amp; Ends</h1>
-    <p class="sub">Small tools for running the week: money, meals and whatever comes next. They save on your device, and sync between phone and laptop when you sign in.</p>
+    <p class="sub">Small tools for running the week: money, meals, work hours, travel and whatever comes next. They save on your device, and sync between phone and laptop when you sign in.</p>
   </section>
 
   <section aria-labelledby="tools-h">
     <div class="section-head"><h2 id="tools-h">Tools</h2><a href="/pages/">All tools &rarr;</a></div>
     <ul class="cards tools">
+      <li><a class="card" href="/pages/waypoint.html">
+        <b>Waypoint</b>
+        <span class="kind">Travel card picker</span>
+        <span class="desc">Find a starter travel card and see which cards earn miles on your airline.</span>
+        <span class="tags"><span class="tag">Travel</span><span class="tag">Money</span></span>
+        <span class="go" aria-hidden="true">&rarr;</span>
+      </a></li>
       <li><a class="card" href="/pages/timesheet.html">
         <b>TimeSheet</b>
         <span class="kind">Weekly hours &amp; PTO</span>
