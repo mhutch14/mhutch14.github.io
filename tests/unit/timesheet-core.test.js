@@ -286,3 +286,20 @@ test("import: pasted Excel rows and CSV, in many time and date formats", () => {
   assert.equal(C.parseDateLoose("3/4/26"), "2026-03-04");
   assert.equal(C.parseDateLoose("not a date"), null);
 });
+
+test("floating a holiday in a 48+ hour week, or without PTO tracking, costs no PTO but still banks it", () => {
+  const gf = week("2026-03-29", [{}, ...[1, 2, 3, 4].map(() => ({ in: t(6), out: t(17) })), {}, {}]);   // 10.5 h x 4 + 8 = 50
+  const c = C.closeout(gf, LUNCH, {}, {});
+  assert.equal(c.total, 50);
+  const r = C.applyCloseout(c, 40, false, "2026-03-29");
+  assert.equal(r.bank, 40, "no PTO deducted");
+  assert.deepEqual(r.bankKeys, [{ year: 2026, key: "goodfriday" }]);
+  assert.deepEqual(r.log, [{ type: "float", hrs: 0, bank: 40, note: "Floated Good Friday" }]);
+  const short = C.closeout(goodFridayWeekAt(10), LUNCH, {}, {});   // 46 h, would cost 2 h...
+  const untracked = C.applyCloseout(short, null, true, "2026-03-29");
+  assert.equal(untracked.bank, null, "...but PTO isn't tracked");
+  assert.deepEqual(untracked.log.map(e => [e.type, e.hrs]), [["float", 0]]);
+});
+function goodFridayWeekAt(h) {
+  return week("2026-03-29", [{}, ...[1, 2, 3, 4].map(() => ({ in: t(7), out: t(7) + h * 60 })), {}, {}]);
+}

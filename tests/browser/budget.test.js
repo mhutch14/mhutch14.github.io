@@ -187,3 +187,18 @@ test("signed in: loads saved data from the server and saves changes back", async
   assert.deepEqual(page.problems, []);
   await page.context().close();
 });
+
+test("Copy my budget copies a backup that can be imported again", async () => {
+  const page = await budgetPage();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: server.url });
+  await importSample(page);
+  await page.click("#ioBtn");
+  await page.click("#ioExport");
+  await page.waitForFunction(() => document.getElementById("ioExportMsg").textContent === "Copied.");
+  const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
+  const sample = JSON.parse(require("node:fs").readFileSync(SAMPLE, "utf8"));
+  assert.equal(copied.income, sample.income);
+  assert.deepEqual(copied.bills.map(b => b.name), sample.bills.map(b => b.name));
+  assert.deepEqual(Object.keys(copied).sort(), ["bills", "cats", "income", "months"]);
+  await page.context().close();
+});

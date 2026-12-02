@@ -3,7 +3,8 @@
 <!--
   Quick week meal plan (/pages/meal-plan.html).
   Weekly table, Sunday prep, recipes and a grocery checklist sorted by aisle.
-  All content is in the WEEK, PREP, RECIPES and LIST constants in the script below.
+  All content (WEEK, PREP, RECIPES, LIST) and the grocery-list logic (progress, copy text)
+  live in meal-plan-core.js, which is unit-tested; this page only draws it and handles clicks.
   Checkmarks: localStorage "quickweek-checked-v1" (+ "quickweek-hidepantry"),
   synced to Supabase as page "meal-plan" when signed in.
 -->
@@ -160,128 +161,11 @@ label.item.pantry .nm::after{content:"check pantry";margin-left:6px;font-size:13
 
 <footer class="site-foot" style="--maxw:1180px"><span>Mark Hutchinson</span><span><a href="/">Home</a> · <a href="/pages/">Tools</a></span></footer>
 
+<script src="meal-plan-core.js?v=1"></script>
 <script src="vendor/supabase-2.119.0.js"></script>
 <script src="sync.js?v=8"></script>
 <script>
-const WEEK = [
-  ["Sun", null, null, ["Veggie omelet, toast & fruit", 15]],
-  ["Mon", ["Overnight oats", 0], ["Chicken burrito bowl", 2], ["Sheet-pan salmon, sweet potato & broccoli", 25]],
-  ["Tue", ["Yogurt parfait + 2 hard-boiled eggs", 0], ["Chicken burrito bowl", 2], ["Turkey tacos", 20]],
-  ["Wed", ["Overnight oats", 0], ["Chicken burrito bowl", 2], ["Chicken & veggie stir-fry", 20]],
-  ["Thu", ["Yogurt parfait + 2 hard-boiled eggs", 0], ["Turkey hummus wrap + carrots & apple", 3], ["Turkey & black bean quesadilla", 15]],
-  ["Fri", ["Overnight oats", 0], ["Turkey hummus wrap + carrots & apple", 3], ["Garlic shrimp & zucchini pasta", 20]],
-  ["Sat", null, null, ["Chicken sausage, peppers & potatoes sheet pan", 30]],
-];
-
-const PREP = [
-  ["Bake the chicken", "25 min, mostly hands-off", "Season about 1.5 lb of the chicken breast with taco seasoning and olive oil. Bake at 425°F for 20–22 min. Slice it, then split into 3 containers. Keep the rest of the chicken raw in the fridge for Wednesday."],
-  ["Hard-boil 4 eggs", "12 min", "Cover the eggs with water and bring it to a boil. Turn off the heat, cover, and wait 10 min. Move them to cold water and keep them in their shells."],
-  ["Build 3 burrito bowls", "10 min", "Divide 1½ rice pouches, a rinsed can of black beans, ¾ cup frozen corn, salsa, and cheese between the 3 containers. Add lettuce and avocado on the day you eat it."],
-  ["Make 3 overnight oats jars", "5 min", "In each jar: ½ cup oats, ½ cup milk, ⅓ cup Greek yogurt, 1 tbsp chia, a little honey. Put frozen berries on top. They keep 4 days, so make Friday's jar on Wednesday night if you like it fresher."],
-];
-
-const RECIPES = [
-  {day:"Sun", name:"Veggie omelet, toast & fruit", mins:15,
-   ing:["3 eggs","Handful of spinach","¼ bell pepper, diced","2 tbsp shredded cheese","1–2 slices whole-grain toast","Banana or apple"],
-   steps:["Sauté the pepper in a little oil for 2 min, then add the spinach until it wilts.","Pour in the beaten eggs. Let them set for 2–3 min, add the cheese, and fold.","Serve with toast and fruit."]},
-  {day:"Mon", name:"Sheet-pan salmon, sweet potato & broccoli", mins:25,
-   ing:["1 salmon fillet (6–8 oz)","1 sweet potato, cut into ¾\" cubes","1 broccoli crown, cut into florets","Olive oil, salt, pepper, garlic powder","½ lemon"],
-   steps:["Heat the oven to 425°F. Toss the sweet potato in oil and roast it for 10 min.","Add the broccoli and the seasoned salmon to the pan. Roast 12–14 min, until the salmon flakes.","Squeeze the lemon over it."],
-   tip:"Frozen salmon fillets are fine. Thaw one in the fridge on Sunday night."},
-  {day:"Tue", name:"Turkey tacos", mins:20,
-   ing:["1 lb ground turkey (cook it all)","1 packet taco seasoning","3 small whole-wheat tortillas","Shredded lettuce, salsa, cheese, ½ avocado"],
-   steps:["Brown the turkey for 7–8 min, breaking it up as it cooks.","Add the seasoning and ⅔ cup water and simmer 5 min.","Fill the tortillas. Save half the meat for Thursday."],
-   tip:"This cooks Thursday's filling too, so Thursday dinner takes 15 minutes."},
-  {day:"Wed", name:"Chicken & veggie stir-fry", mins:20,
-   ing:["The rest of the raw chicken (~½ lb), cubed","½ bag frozen stir-fry vegetables","3 tbsp stir-fry or teriyaki sauce","1 microwave brown rice pouch (half of it)"],
-   steps:["Sear the chicken in a hot pan with oil for 5–6 min, until cooked through.","Add the frozen veggies and cook 5 min.","Stir in the sauce for 1 min and serve over the rice."]},
-  {day:"Thu", name:"Turkey & black bean quesadilla", mins:15,
-   ing:["Leftover taco turkey","½ can black beans, rinsed","½ cup shredded cheese","2 large whole-wheat tortillas","Salsa, plus spinach as a side salad"],
-   steps:["Spread the turkey, beans and cheese over half of each tortilla, then fold.","Cook in a dry pan for 3 min per side, until crisp.","Cut into wedges and serve with salsa and the salad."]},
-  {day:"Fri", name:"Garlic shrimp & zucchini pasta", mins:20,
-   ing:["3 oz whole-wheat spaghetti","½ lb frozen raw shrimp, thawed under cold water","1 zucchini, sliced","Handful of cherry tomatoes, halved","2 cloves garlic, parmesan, olive oil"],
-   steps:["Boil the pasta for 9–10 min.","Meanwhile, sauté the zucchini for 3 min. Add the garlic and shrimp and cook 3–4 min, until pink.","Add the tomatoes and the drained pasta, a splash of pasta water, and parmesan."],
-   tip:"Freeze the other half of the shrimp for next week."},
-  {day:"Sat", name:"Chicken sausage, peppers & potatoes sheet pan", mins:30,
-   ing:["2 precooked chicken sausage links, sliced","½ bag baby potatoes, halved","2 bell peppers, sliced","1 red onion, sliced","Olive oil, Italian seasoning"],
-   steps:["Heat the oven to 425°F. Roast the potatoes for 10 min.","Add the peppers, onion and sausage and toss with oil and seasoning.","Roast 15–18 min more."],
-   tip:"Freeze the other 2 sausage links."},
-  {day:"Lunch", name:"Turkey hummus wrap (Thu & Fri)", mins:3,
-   ing:["1 large whole-wheat tortilla","4 oz deli turkey","2 tbsp hummus","Spinach, sliced cucumber","Baby carrots + an apple on the side"],
-   steps:["Spread the hummus, layer everything else on, and roll it tight.","Wrap it in foil. You can make it the night before."]},
-];
-
-// [aisle, [name, qty, for, pantry?]]
-const LIST = [
-  ["Produce", [
-    ["Bananas", "1 bunch", "Breakfast, snacks"],
-    ["Apples", "4", "Lunch sides, snacks"],
-    ["Avocados", "3", "Bowls, tacos"],
-    ["Lemon", "1", "Salmon"],
-    ["Baby spinach", "1 tub (10 oz)", "Omelet, wraps, salad, pasta"],
-    ["Shredded lettuce or romaine hearts", "1 bag / 3-pack", "Bowls, tacos"],
-    ["Broccoli", "1 crown", "Salmon dinner"],
-    ["Sweet potato", "1 large", "Salmon dinner"],
-    ["Bell peppers", "3", "Omelet, sheet pan"],
-    ["Red onion", "1", "Sheet pan"],
-    ["Zucchini", "1", "Shrimp pasta"],
-    ["Cherry tomatoes", "1 pint", "Pasta, salad"],
-    ["Cucumber", "1", "Wraps"],
-    ["Baby carrots", "1 bag (1 lb)", "Lunch sides"],
-    ["Baby potatoes", "1 bag (1.5 lb)", "Sheet pan"],
-    ["Garlic", "1 head", "Pasta"],
-  ]],
-  ["Meat & seafood", [
-    ["Boneless chicken breast", "~2 lb", "Burrito bowls, stir-fry"],
-    ["Lean ground turkey (93%)", "1 lb", "Tacos, quesadillas"],
-    ["Salmon fillet", "1 (6–8 oz)", "Mon dinner"],
-    ["Frozen raw shrimp, peeled", "1 bag (1 lb)", "Fri dinner"],
-    ["Precooked chicken sausage", "1 pack (4 links)", "Sat dinner"],
-  ]],
-  ["Deli", [
-    ["Sliced deli turkey (low sodium)", "½ lb", "Thu & Fri wraps"],
-    ["Hummus", "1 tub (10 oz)", "Wraps, snacks"],
-  ]],
-  ["Dairy & eggs", [
-    ["Eggs", "1 dozen", "Hard-boiled eggs, omelet"],
-    ["Plain Greek yogurt (nonfat or 2%)", "1 tub (32 oz)", "Oats, parfaits"],
-    ["Milk (2% or unsweetened almond)", "½ gallon", "Overnight oats"],
-    ["Shredded Mexican cheese", "1 bag (8 oz)", "Bowls, tacos, quesadillas, omelet"],
-    ["Grated parmesan", "1 small tub", "Pasta"],
-  ]],
-  ["Bread & tortillas", [
-    ["Whole-wheat tortillas, large", "1 pack (8 ct)", "Wraps, quesadillas, tacos"],
-    ["Whole-grain bread", "1 loaf", "Omelet toast"],
-  ]],
-  ["Grains & cans", [
-    ["Old-fashioned rolled oats", "1 canister", "Overnight oats"],
-    ["Chia seeds", "1 small bag", "Overnight oats"],
-    ["Low-sugar granola", "1 bag", "Parfaits"],
-    ["Microwave brown rice pouches", "3", "Bowls, stir-fry"],
-    ["Whole-wheat spaghetti", "1 box", "Shrimp pasta"],
-    ["Black beans", "2 cans", "Bowls, quesadillas"],
-    ["Salsa", "1 jar (16 oz)", "Bowls, tacos, quesadillas"],
-    ["Stir-fry or teriyaki sauce (lower sodium)", "1 bottle", "Stir-fry"],
-    ["Taco seasoning", "2 packets", "Chicken, turkey"],
-  ]],
-  ["Frozen", [
-    ["Mixed berries", "1 bag (2–3 lb)", "Oats, parfaits"],
-    ["Stir-fry vegetable blend", "1 bag", "Stir-fry"],
-    ["Sweet corn", "1 small bag", "Burrito bowls"],
-  ]],
-  ["Snacks (optional)", [
-    ["Unsalted almonds", "1 bag", "Afternoon snack"],
-    ["String cheese", "1 pack", "Afternoon snack"],
-  ]],
-  ["Pantry staples", [
-    ["Olive oil", "", "Most dinners", true],
-    ["Salt & pepper", "", "Everything", true],
-    ["Garlic powder", "", "Salmon", true],
-    ["Italian seasoning", "", "Sheet pan", true],
-    ["Honey", "", "Overnight oats", true],
-    ["Foil + 3 meal-prep containers + 3 jars", "", "Sunday prep", true],
-  ]],
-];
+const { WEEK, PREP, RECIPES, LIST } = window.MealPlanCore;
 
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -319,10 +203,9 @@ function refresh(){
   boxes.forEach(b => { b.checked = !!checked[b.id]; b.closest("label").classList.toggle("got", b.checked); });
   document.querySelectorAll('[data-aisle="Pantry staples"]').forEach(a => a.hidden = hidePantry);
   $("hidePantry").textContent = hidePantry ? "Show pantry items" : "Hide pantry items";
-  const active = boxes.filter(b => !(hidePantry && b.closest("label").dataset.pantry === "1"));
-  const got = active.filter(b => b.checked).length;
-  $("count").textContent = `${got} of ${active.length} items in the cart`;
-  $("bar").style.width = (active.length ? got/active.length*100 : 0) + "%";
+  const p = MealPlanCore.progress(checked, hidePantry);
+  $("count").textContent = `${p.got} of ${p.total} items in the cart`;
+  $("bar").style.width = p.pct + "%";
 }
 boxes.forEach(b => b.addEventListener("change", () => { checked[b.id] = b.checked; save(); refresh(); }));
 $("hidePantry").onclick = () => { hidePantry = !hidePantry; save(); refresh(); };
@@ -330,13 +213,7 @@ $("resetBtn").onclick = () => { checked = {}; save(); refresh(); flash("All item
 
 function flash(msg){ const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(flash.h); flash.h = setTimeout(()=>t.hidden=true, 2500); }
 $("copyBtn").onclick = () => {
-  let i = 0; const lines = [];
-  LIST.forEach(([aisle, items]) => {
-    const left = items.filter(() => { const b = boxes[i++]; return !b.checked; });
-    if (!left.length || (hidePantry && aisle === "Pantry staples")) return;
-    lines.push(aisle.toUpperCase(), ...left.map(([nm,q]) => `- ${nm}${q ? " (" + q + ")" : ""}`), "");
-  });
-  const text = lines.join("\n").trim() || "Everything is checked off.";
+  const text = MealPlanCore.copyText(checked, hidePantry);
   const fb = $("fallback");
   const fallback = () => { fb.value = text; fb.hidden = false; fb.focus(); fb.select(); flash("Select all and copy the text below"); };
   try { navigator.clipboard.writeText(text).then(() => { fb.hidden = true; flash("Copied. Paste it into your Stop & Shop list."); }, fallback); } catch(e) { fallback(); }

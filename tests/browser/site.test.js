@@ -105,3 +105,27 @@ test("resume email is not written in the HTML source (only assembled by script)"
   assert.doesNotMatch(await res.text(), /mark\.hutch12@gmail\.com/);
   await page.context().close();
 });
+
+test("resume: Copy puts the email on the clipboard, and the print button opens printing", async () => {
+  const page = await openPage(browser, server.url);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: server.url });
+  await page.addInitScript(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+  await page.goto(server.url + "/resume/");
+  await page.click("#copyEmail");
+  await page.waitForFunction(() => document.getElementById("toast").textContent === "Copied");
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^[^@\s]+@gmail\.com$/);
+  assert.equal(await page.locator("#email").getAttribute("href"), "mailto:" + await page.evaluate(() => navigator.clipboard.readText()));
+  await page.click("#printBtn");
+  assert.equal(await page.evaluate(() => window.__printed), 1);
+  await page.context().close();
+});
+
+test("resume prints cleanly: menu, footer and buttons are hidden on paper", async () => {
+  const page = await openPage(browser, server.url);
+  await page.goto(server.url + "/resume/");
+  await page.emulateMedia({ media: "print" });
+  for (const sel of [".site-nav", ".site-foot", "#printBtn", "#copyEmail"])
+    assert.equal(await page.locator(sel).isVisible(), false, sel + " hidden when printing");
+  assert.ok(await page.locator("h1").isVisible());
+  await page.context().close();
+});

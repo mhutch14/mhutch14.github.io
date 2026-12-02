@@ -27,7 +27,8 @@
 
 ### Resume
 - Shows experience, education, skills and contact links (email, GitHub, LinkedIn).
-- **Print or save as PDF** opens your browser's print dialog with a clean, print-friendly layout.
+- **Copy** next to the email puts the address on your clipboard.
+- **Print or save as PDF** opens your browser's print dialog with a clean, print-friendly layout (menu, footer and buttons are hidden on paper).
 
 ### Forge (workout planner)
 - **Plan setup:** pick a goal (build strength and muscle, general fitness, or lose weight), the weekdays you can train, your equipment (gym, dumbbells at home, or none) and minutes per session (30/45/60). Forge builds a repeating week from standard templates: full body A/B for 2–3 strength days, upper/lower for 4, push/pull/legs for 5–6; circuits plus cardio for weight loss; strength, cardio and mobility for general fitness. A new plan starts the day you set it up.
@@ -77,7 +78,7 @@ Budget file format (also see [`pages/budget-core.js`](pages/budget-core.js)):
 ```
 
 ### Mise (weekly meal plan)
-- A week of quick, healthy meals: grab-and-go breakfasts and lunches, and dinners of 30 minutes or less, plus a Sunday prep plan and recipes (tap a meal to open it).
+- A week of quick, healthy meals: grab-and-go breakfasts and lunches, and dinners of 30 minutes or less, plus a Sunday prep plan and recipes (tap a meal to open it). The plan itself is fixed; to change meals, edit `pages/meal-plan-core.js`.
 - **Grocery list:** check items off as you shop, and the progress bar fills. **Hide pantry items** hides staples you probably already have. **Copy what's left** copies the unchecked items by aisle, ready to paste into a shopping app. **Uncheck all** starts over.
 
 ---
@@ -94,7 +95,7 @@ Browser ──(HTML/CSS/JS)── GitHub Pages (this repo, public)
 ```
 
 ### Look and feel
-The site is called **Odds & Ends**: the home page leads with the tools, and the resume is one section of the site. Each tool has a short name (Ledger, Mise) with a plain description next to it.
+The site is called **Odds & Ends**: the home page leads with the tools, and the resume is one section of the site. Each tool has a short name (Forge, Waypoint, TimeSheet, Ledger, Mise) with a plain description next to it.
 
 Modeled on modern product sites like apple.com: light gray and white (true black in dark mode), near-black text, one blue used only for clickable things, the device's system font (San Francisco on Apple devices, with Inter as the fallback), pill-shaped buttons and borderless rounded cards. Every color is a CSS variable ("token") in `assets/site.css`, defined once for light and once for dark, so pages never hard-code colors.
 
@@ -118,10 +119,11 @@ Modeled on modern product sites like apple.com: light gray and white (true black
 index.html                  Home page: site name, tool cards, short About with resume link
 resume/index.html           Resume, with print / save-as-PDF
 pages/index.html            Tools hub: one card per tool
-pages/budget.html           Monthly budget page (UI and events)
+pages/budget.html           Ledger: monthly budget page (UI and events)
 pages/budget-core.js        Budget logic with no DOM access: parsing, money format, due-date status,
                             totals, import checks, example data. Used by the page and the unit tests.
-pages/meal-plan.html        Weekly meal plan, recipes and grocery checklist
+pages/meal-plan.html        Mise: weekly meal plan, recipes and grocery checklist (UI)
+pages/meal-plan-core.js     Mise content (week, prep, recipes, grocery list) and grocery logic: progress, copy text
 pages/forge.html            Forge: weekly plan, log, history, plan setup (UI)
 pages/forge-core.js         Forge logic with no DOM access: exercise library, plan builder, move/swap/missed days,
                             weight suggestions, personal bests, week stats
@@ -138,8 +140,8 @@ pages/vendor/supabase-2.119.0.js   Supabase browser library, served from this si
 assets/site.css             Shared theme: color tokens (light + dark), type, nav, cards, buttons, footer
 assets/theme.js             Auto / Light / Dark switch; adds itself to the nav, applies before paint
 supabase/setup.sql          Creates the page_state table and its row-level security rules (run once)
-tests/unit/                 Unit tests for budget-core.js, timesheet-core.js, waypoint-core.js (+ its data) and forge-core.js (Node's built-in test runner)
-tests/browser/              Browser tests for every page (Playwright + Chromium)
+tests/unit/                 Unit tests for every *-core.js file and the Waypoint data (Node's built-in test runner)
+tests/browser/              Browser tests: site.test.js (every page, theme, resume), one file per tool, sync (Playwright + Chromium)
 tests/browser/fixtures/     Sample budget file used by the tests (fake numbers)
 tests/serve.js              Local preview server: npm run serve
 _config.yml                 GitHub Pages settings: keeps tests, notes and setup files off the live site
@@ -193,7 +195,7 @@ npm test
 ```
 Browser tests need Playwright and Chromium, installed once:
 ```bash
-npm install
+npm ci
 ```
 ```bash
 npx playwright install chromium
@@ -206,21 +208,18 @@ Or run both:
 npm run test:all
 ```
 
-What's covered:
-- **Unit tests (81):** Forge plan builder (splits by goal and days, reps by goal, exercises by session length, equipment limits, 7-day plans), plan start date, move, swap, missed days and rolling forward, weight suggestions, personal bests, week stats, log drafts and saved-state loading; Waypoint scoring (fee limit, airline-first ranking, poor ratios, rent, Chase 5/24, reasons), airline lookup (including program-wide Unconfirmed status), compare filters, data-age warning, and checks on the card data file; TimeSheet hours (lunch, WTL and WTL all week, tenths, breaks, holidays), clock-out targets (8-hour, even, plan, and with a logged break), PTO accrual dates, amounts, pending/add and the cap, holiday dates and floating, closing out a week (short week and PTO, full week, floated holiday), archive rows, the planner, pasted-row import, and loading older saved data; budget number parsing, money formatting, due-date status (late, today, soon, later, short months), totals, progress bars, adding purchases without rounding drift, and import checking (valid files, bad files, trimming, clamping).
-- **Browser tests (86):**
-  - Every page loads with no errors and has the shared nav and footer.
-  - The home page leads with "Odds & Ends" and the tools; the resume keeps Mark's name as its heading.
-  - Every page fits a phone screen in dark mode.
-  - Every internal link works.
-  - The theme switch cycles and is remembered.
-  - The resume shows no private details, and the email isn't in the HTML source.
-  - Budget: import (including bad files and confirmation), past months, the add-purchase bar, set total and over-plan, paid-bill grouping, collapse remembered after reload, edit mode, take-home pay entry, clear month, and phone layout.
-  - Meal plan: checklist, hide pantry, copy list, uncheck all.
-  - Forge: example plan, plan setup and preview, missed workout roll-forward, log from plan with history and bests, weight suggestion next week, move and swap, cardio log and two-tap delete, empty-workout message, reload, phone layout, sync as page "forge".
-  - Waypoint: data date and old-data warning, picker top 3 and reasons, airline-first ranking, fee limit and show all, 5/24 warning, remembered answers, compare by bank, airline lookup, phone layout.
-  - TimeSheet: first-visit setup, week totals and pace, clock in and reload, editing days and WTL, WTL all week (and as the new-week default), closing out a week with or without PTO and "Not yet", the PTO accrual banner, logging a break, clock-out targets, planner, pasted import, backup export/restore, tabs, phone layout, and sync as page "timesheet".
-  - Sync, with a fake Supabase: sign-in link email, signing in with a password (and a wrong one), setting a password, loading saved data, the first upload, sign out, and the offline fallback.
+What's covered, by tool (all test data is made up):
+
+| Area | Unit tests (89) | Browser tests (89) |
+|---|---|---|
+| Whole site | | Every page loads with no errors, has the shared nav and footer, and fits a phone in dark mode; every internal link works; the theme switch cycles and is remembered; the home page leads with "Odds & Ends" and the tools. |
+| Resume | | Mark's name as the heading; email, GitHub and LinkedIn shown; no phone, street address or clearance; email not in the HTML source; Copy email; print button; menu, footer and buttons hidden when printing. |
+| Forge | Plan builder (splits by goal and days, reps by goal, exercises by session length, equipment limits, 7-day plans), plan start date, move, swap, missed days and rolling forward, weight suggestions, personal bests, week stats, log drafts, saved-state loading. | Example plan, plan setup and preview, missed-workout roll-forward, log from plan with history and bests, next week's weight suggestion, move and swap, cardio log, two-tap delete, empty-workout message, reload, phone layout, sync. |
+| Waypoint | Scoring (fee limit, airline-first ranking, poor ratios, rent, Chase 5/24, reasons), airline lookup (including Unconfirmed status), compare filters, data-age warning, checks on every reference, ratio and link in the card data. | Data date and old-data warning, top 3 with reasons, airline-first ranking, fee limit and show all, 5/24 warning, remembered answers, compare by bank, airline lookup, phone layout. |
+| TimeSheet | Hours (lunch, WTL and WTL all week, tenths, breaks, holidays), clock-out targets (8-hour, even, plan, with a logged break), PTO accrual (dates, amounts, pending, cap), holiday dates and floating, closing out a week (short week and PTO, full week, floated holiday with and without a PTO cost), archive, planner, pasted import, older saved data. | First-visit setup, week totals and pace, clock in and reload, editing days and WTL, WTL all week, new-week close-out with or without PTO and "Not yet", accrual banner, logging a break, clock-out targets, planner, pasted import, backup export/restore, tabs, phone layout, sync. |
+| Ledger | Number parsing, money formatting, due-date status (late, today, soon, later, short months), totals, progress bars, purchases without rounding drift, import checks (valid and bad files, trimming, clamping). | Example data, import (bad files, confirmation), past months, add-purchase bar, set total and over-plan, paid-bill grouping, collapse remembered, edit mode, take-home pay, clear month, Copy my budget, phone layout. |
+| Mise | Week and dinners of 30 minutes or less, a recipe for every dinner, Sunday prep, grocery ids and pantry flags, progress with pantry hidden, copy text by aisle. | Checklist, hide pantry, copy list, uncheck all. |
+| Sync | | With a fake Supabase: sign-in link email, password sign-in (and a wrong one), setting a password, loading saved data, first upload, sign out, offline fallback. |
 
 The browser tests never contact the real Supabase project.
 
@@ -232,7 +231,9 @@ Commit and push to `master`. GitHub Pages rebuilds in about a minute. Check prog
 2. Start it with clearly labeled example data.
 3. To sync it, load `vendor/supabase-2.119.0.js` and `sync.js`, then call `PageSync.init({ page: "<name>", mount, initial, onData })` and `PageSync.save(state)` on every change.
 4. Give it a short name, and add a card to `pages/index.html` and to the Tools grid on `index.html`.
-5. Put any logic worth testing in a separate `*-core.js` file like `budget-core.js`, and add tests.
+5. Put its logic in a separate `pages/<name>-core.js` file (no DOM access) with unit tests in `tests/unit/`.
+6. Add the page to `PAGES` in `tests/browser/helpers.js` and `SECTION` in `tests/browser/site.test.js` (load, nav, phone and link checks), and add `tests/browser/<name>.test.js` for its features.
+7. Update this README: page table, how-to section, files list and test counts.
 
 ### Supabase setup (already done; for reference)
 1. Run `supabase/setup.sql` in the Supabase SQL Editor.

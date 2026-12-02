@@ -9,11 +9,11 @@ Mark's personal website, "Odds & Ends", served by GitHub Pages from the `master`
 | `/` | `index.html` | Home: site name, tool cards, short About with resume link |
 | `/resume/` | `resume/index.html` | Full resume (has a print / save-as-PDF button) |
 | `/pages/` | `pages/index.html` | "Tools" hub: list of tool pages |
-| `/pages/<name>.html` | `pages/<name>.html` | One life tool per file (timesheet, budget, meal plan, ...) |
+| `/pages/<name>.html` | `pages/<name>.html` | One life tool per file: `forge`, `waypoint`, `timesheet`, `budget` (Ledger), `meal-plan` (Mise) |
 
 README.md has the full file list, how-to-use guide and design notes. Keep it current when you add or change pages.
 
-Logic worth testing goes in a DOM-free `pages/<name>-core.js` (see `pages/budget-core.js`), loaded by the page and required by unit tests.
+Logic worth testing goes in a DOM-free `pages/<name>-core.js` (every tool has one: `forge-core.js`, `waypoint-core.js` + `waypoint-data.js`, `timesheet-core.js`, `budget-core.js`, `meal-plan-core.js`), loaded by the page and required by unit tests.
 Shared files: `assets/site.css` (theme tokens, nav, cards, buttons), `assets/theme.js` (light/dark switch), `pages/sync.js` + `pages/vendor/` (Supabase sync), `supabase/setup.sql`.
 Keep the `/pages/` URL for life tools: Supabase sign-in redirects and bookmarks point there.
 
@@ -37,6 +37,7 @@ Keep the `/pages/` URL for life tools: Supabase sign-in redirects and bookmarks 
 1. Create `pages/<short-name>.html` following "Every page".
 2. Give it a short name (like Ledger or Mise) with a plain description beside it. Add a card at the top of the list in `pages/index.html` (name, date, one-line description, tags, arrow). Also add it to the Tools grid on the home page, `index.html`.
 3. New tools start with clearly labeled example data, never invented personal figures.
+4. Put its logic in `pages/<short-name>-core.js` with unit tests in `tests/unit/`, add the page to `PAGES` in `tests/browser/helpers.js` and to `SECTION` in `tests/browser/site.test.js`, and add a `tests/browser/<short-name>.test.js` for its features. Update README.md (page table, how-to section, files, test counts).
 
 ## Waypoint card data
 
@@ -64,7 +65,8 @@ Pages can sync their state through Supabase with the shared helper `pages/sync.j
 ## Tests
 
 - `npm test`: unit tests in `tests/unit/` (Node's built-in runner, no install).
-- `npm run test:browser`: Playwright tests in `tests/browser/` (every page, theme, budget, meal plan, sync with a fake Supabase). Needs `npm install` and `npx playwright install chromium`, or set `CHROMIUM_PATH`.
+- `npm run test:browser`: Playwright tests in `tests/browser/` (every page's load, nav, phone fit and links; theme; resume; one file per tool; sync with a fake Supabase). Needs `npm ci` and `npx playwright install chromium`, or set `CHROMIUM_PATH`.
+- GitHub runs both on every push (`.github/workflows/tests.yml`); check with `gh api repos/mhutch14/mhutch14.github.io/actions/runs?per_page=3`.
 - Run both before pushing, and add tests for new behavior. Test data must be fake (`tests/browser/fixtures/`), never the user's real figures.
 - `_config.yml` keeps tests, notes and setup files off the live site; add new non-site files to its `exclude` list.
 

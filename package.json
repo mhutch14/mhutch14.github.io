@@ -1,7 +1,7 @@
 {
   "name": "mhutch14-site",
   "private": true,
-  "description": "Mark Hutchinson's personal site: resume and day-to-day life tools. Static HTML served by GitHub Pages.",
+  "description": "Odds & Ends: Mark Hutchinson's personal site of day-to-day tools (Forge, Waypoint, TimeSheet, Ledger, Mise) plus a resume. Static HTML served by GitHub Pages.",
   "homepage": "https://mhutch14.github.io",
   "scripts": {
     "test": "node --test \"tests/unit/**/*.test.js\"",
