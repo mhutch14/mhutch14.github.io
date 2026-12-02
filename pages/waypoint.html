@@ -169,7 +169,7 @@ const checkLink = c => `<a href="${esc(c.url)}" target="_blank" rel="noopener">C
 /* ---------- notice: how fresh the data is ---------- */
 const old = W.stale(D.checked, todayStr());
 $('#notice').className = 'notice' + (old ? ' old' : '');
-$('#notice').innerHTML = `${old ? '<b>These card details may be out of date.</b> ' : ''}Card details last checked <b>${longDate(D.checked)}</b>. Offers and transfer partners change often, so confirm on the bank's page before you apply or move points. This is a comparison tool, not financial advice.`;
+$('#notice').innerHTML = `${old ? '<b>These card details may be out of date.</b> ' : ''}Card details last checked <b>${longDate(D.checked)}</b>${D.checkedWhere ? ' ' + esc(D.checkedWhere) : ''}. Offers and transfer partners change often, so confirm on the bank's page before you apply or move points. This is a comparison tool, not financial advice.`;
 $('#method').innerHTML = `How this works: ${esc(D.method)} Yearly value uses rough planning values of ${Object.entries(D.pointValue).filter(([k]) => k !== 'cobrand').map(([k, v]) => `${v}¢ (${esc(D.banks[k])})`).join(', ')} per point and ${D.pointValue.cobrand}¢ per airline mile; sign-up bonuses and credits are listed but not counted, since they depend on the person.`;
 
 /* ---------- tabs ---------- */

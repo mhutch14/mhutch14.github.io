@@ -66,7 +66,8 @@ const WaypointCore = (() => {
     return out.sort((a, b) => group(a) - group(b) || b.score - a.score || a.card.fee - b.card.fee);
   }
 
-  /** For one airline: every card that reaches it, best transfer ratio first, then co-brand cards. */
+  /** For one airline: every card that reaches it, best transfer ratio first, then co-brand cards.
+   *  A partner without its own status takes the program's partnersStatus / partnersNote. */
   function airlineOptions(airlineId, data) {
     const rows = [];
     for (const [pid, prog] of Object.entries(data.programs)) {
@@ -74,7 +75,8 @@ const WaypointCore = (() => {
       if (!p) continue;
       const cards = data.cards.filter(c => c.program === pid && !c.cobrand);
       rows.push({ kind: "transfer", program: pid, programName: prog.name, ratio: p.ratio, ratioText: ratioText(p.ratio),
-        milesPer1000: Math.round(1000 * ratioValue(p.ratio)), status: p.status || "ok", note: p.note || "", cards });
+        milesPer1000: Math.round(1000 * ratioValue(p.ratio)), status: p.status || prog.partnersStatus || "ok",
+        note: p.status ? p.note || "" : p.note || prog.partnersNote || "", cards });
     }
     rows.sort((a, b) => b.milesPer1000 - a.milesPer1000 || a.programName.localeCompare(b.programName));
     const cobrands = data.cards.filter(c => c.cobrand === airlineId);

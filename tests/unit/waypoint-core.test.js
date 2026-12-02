@@ -120,6 +120,17 @@ test("airline lookup: programs best ratio first, with their cards, then airline 
   assert.deepEqual(g.cobrands.map(c => c.id), ["green-card"]);
 });
 
+test("airline lookup: a program-wide status applies to partners without their own", () => {
+  const data = JSON.parse(JSON.stringify(FAKE));
+  data.programs.beta.partnersStatus = "unconfirmed";
+  data.programs.beta.partnersNote = "ratio not shown";
+  const beta = id => W.airlineOptions(id, data).transfers.find(t => t.program === "beta");
+  assert.deepEqual([beta("red").status, beta("red").note], ["unconfirmed", "ratio not shown"]);
+  assert.deepEqual([beta("green").status, beta("green").note], ["unconfirmed", "new"], "own status and note win");
+  const alpha = W.airlineOptions("red", data).transfers.find(t => t.program === "alpha");
+  assert.deepEqual([alpha.status, alpha.note], ["ok", ""], "other programs unaffected");
+});
+
 test("airline list and compare filters", () => {
   assert.deepEqual(W.airlineList(FAKE), ["blue", "green", "red"]);
   assert.deepEqual(W.compare(FAKE, { banks: ["beta"] }).map(c => c.id), ["beta-rent", "beta-flat", "premium"]);
@@ -150,6 +161,15 @@ test("data file: key facts the tool depends on", () => {
   assert.ok(!partnersOf("bilt").includes("delta"), "Bilt doesn't reach Delta");
   assert.ok(!partnersOf("amex").includes("etihad"), "Etihad left Amex in 2026");
   assert.ok(partnersOf("chase").includes("united") && partnersOf("chase").includes("southwest"));
+  assert.ok(!partnersOf("bilt").includes("american"), "Bilt's own page doesn't list American");
+  assert.ok(partnersOf("bilt").includes("jetblue") && partnersOf("capone").includes("finnair"));
+  const capVirgin = DATA.programs.capone.partners.find(x => x.airline === "virgin");
+  assert.equal(capVirgin.status, "unconfirmed", "Capital One lists Virgin Red, not Flying Club");
+  const card = id => DATA.cards.find(c => c.id === id);
+  assert.equal(card("united-explorer").fee, 150);
+  assert.equal(card("chase-sapphire-preferred").earn.gas, 3);
+  assert.deepEqual([card("citi-strata-elite").earn.dining, card("citi-strata-elite").earn.other], [3, 1.5]);
+  assert.ok(DATA.cards.filter(c => c.status === "unconfirmed").every(c => c.statusNote), "every unconfirmed card says why");
   assert.ok(DATA.cards.length >= 12);
   assert.ok(DATA.cards.every(c => c.checked <= "2026-12-02" || c.checked === DATA.checked));
   assert.ok(Object.keys(DATA.banks).every(b => DATA.cards.some(c => c.bank === b)), "every bank has a card");

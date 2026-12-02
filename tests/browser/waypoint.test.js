@@ -20,7 +20,7 @@ const names = page => page.locator("#results .result h3").allInnerTexts();
 test("shows the data date and a not-financial-advice note", async () => {
   const page = await wpPage();
   const n = await page.locator("#notice").innerText();
-  assert.match(n, /last checked Dec 2, 2026/);
+  assert.match(n, /last checked Dec 2, 2026 on the banks' own pages, except items marked Unconfirmed/);
   assert.match(n, /not financial advice/);
   assert.equal(await page.locator("#notice.old").count(), 0);
   assert.deepEqual(page.problems, []);
@@ -108,13 +108,13 @@ test("compare: table of all cards, filtered by bank", async () => {
   await page.context().close();
 });
 
-test("airlines: American shows Citi and Bilt transfers and the AAdvantage card", async () => {
+test("airlines: American shows Citi transfers and the AAdvantage card", async () => {
   const page = await wpPage();
   await page.click("#t-air");
   await page.selectOption("#airSelect", "american");
   const out = await page.locator("#airOut").innerText();
   assert.match(out, /Citi ThankYou/);
-  assert.match(out, /Bilt Rewards/);
+  assert.doesNotMatch(out, /Bilt Rewards/);
   assert.doesNotMatch(out, /Chase Ultimate Rewards/);
   assert.match(out, /AAdvantage Platinum Select/);
   await page.selectOption("#airSelect", "emirates");
