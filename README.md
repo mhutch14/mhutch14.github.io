@@ -1,6 +1,6 @@
 # mhutch14.github.io
 
-**Odds & Ends**, Mark Hutchinson's personal website: a set of **life tools** for day-to-day planning, like a travel credit card picker (**Waypoint**), a work time sheet (**TimeSheet**), a monthly budget (**Ledger**) and a weekly meal plan with a grocery checklist (**Mise**), plus an online **resume**. Tool data can sync between phone and laptop.
+**Odds & Ends**, Mark Hutchinson's personal website: a set of **life tools** for day-to-day planning, like a workout planner (**Forge**), a travel credit card picker (**Waypoint**), a work time sheet (**TimeSheet**), a monthly budget (**Ledger**) and a weekly meal plan with a grocery checklist (**Mise**), plus an online **resume**. Tool data can sync between phone and laptop.
 
 **Live site: https://mhutch14.github.io**
 
@@ -9,6 +9,7 @@
 | Home | https://mhutch14.github.io/ |
 | Resume | https://mhutch14.github.io/resume/ |
 | Tools | https://mhutch14.github.io/pages/ |
+| Forge (workout planner) | https://mhutch14.github.io/pages/forge.html |
 | Waypoint (travel card picker) | https://mhutch14.github.io/pages/waypoint.html |
 | TimeSheet (weekly hours & PTO) | https://mhutch14.github.io/pages/timesheet.html |
 | Ledger (monthly budget) | https://mhutch14.github.io/pages/budget.html |
@@ -21,12 +22,19 @@
 ### Everywhere
 - **Menu:** Home, Tools and Resume are at the top of every page.
 - **Light / dark:** the round button at the end of the menu cycles **Auto** (follows your device), **Light** and **Dark**. Each browser remembers your choice.
-- **Syncing between devices:** TimeSheet, Ledger and Mise each have a **"Sign in to sync"** box. Enter your email, tap **Email me a link**, and open the link in that email *on the same device*. That browser stays signed in. Once signed in, tap **Set password**; then on a device where you can't open your email (like a work computer) tap **Have a password? Sign in with it** and use your email and password. Changes then save to your account and show up on your other signed-in devices when you open or switch back to the page. Signed out or offline, each page still works and saves to that device only.
+- **Syncing between devices:** Forge, TimeSheet, Ledger and Mise each have a **"Sign in to sync"** box. Enter your email, tap **Email me a link**, and open the link in that email *on the same device*. That browser stays signed in. Once signed in, tap **Set password**; then on a device where you can't open your email (like a work computer) tap **Have a password? Sign in with it** and use your email and password. Changes then save to your account and show up on your other signed-in devices when you open or switch back to the page. Signed out or offline, each page still works and saves to that device only.
 - **Seeing an old version?** Browsers can keep a page for up to 10 minutes. Force a refresh with **Ctrl+Shift+R** (**Cmd+Shift+R** on a Mac), or open the page in a new tab on a phone.
 
 ### Resume
 - Shows experience, education, skills and contact links (email, GitHub, LinkedIn).
 - **Print or save as PDF** opens your browser's print dialog with a clean, print-friendly layout.
+
+### Forge (workout planner)
+- **Plan setup:** pick a goal (build strength and muscle, general fitness, or lose weight), the weekdays you can train, your equipment (gym, dumbbells at home, or none) and minutes per session (30/45/60). Forge builds a repeating week from standard templates: full body A/B for 2–3 strength days, upper/lower for 4, push/pull/legs for 5–6; circuits plus cardio for weight loss; strength, cardio and mobility for general fitness. A new plan starts the day you set it up.
+- **This week:** each day's workout with sets × reps (or minutes). Under each lift it shows your last session and a suggested weight: if you hit every target rep, it adds 5 lb (10 lb for squats, deadlifts and leg press); otherwise it repeats the weight. **Move to…** moves a workout to another day this week, **Edit exercises** swaps an exercise for one that uses the same movement and your equipment, and a missed workout can be moved to the next open day. Use the arrows to see past and future weeks.
+- **Log workout:** **Log this** on a planned day pre-fills its exercises, sets and suggested weights; or log a workout from scratch. Strength: reps and weight per set. Cardio: minutes and distance.
+- **History:** personal bests per exercise (heaviest set; longest run by distance and time) and past workouts. Delete asks for a second tap.
+- Starts with a clearly labeled example plan. General templates only, not medical advice.
 
 ### Waypoint (travel card picker)
 Built for comparing US travel credit cards: about 14 cards from Chase, Amex, Citi, Capital One and Bilt, plus Delta, United and American airline cards.
@@ -97,7 +105,7 @@ Modeled on modern product sites like apple.com: light gray and white (true black
 - The resume leaves out phone number, street address and security clearance on purpose. The email address is assembled by script so it isn't in the HTML for scrapers.
 
 ### Sync design (`pages/sync.js`)
-- One table, `public.page_state (user_id, page, data jsonb, updated_at)`, with one row per user per page (`"budget"`, `"meal-plan"`, `"timesheet"`). The setup SQL is in `supabase/setup.sql`.
+- One table, `public.page_state (user_id, page, data jsonb, updated_at)`, with one row per user per page (`"budget"`, `"meal-plan"`, `"timesheet"`, `"forge"`). The setup SQL is in `supabase/setup.sql`.
 - Sign-in uses the magic link in an email, or email + password (`signInWithPassword`; the password is set while signed in with `updateUser`). Supabase must allow `https://mhutch14.github.io/pages/**` as a redirect URL.
 - On sign-in, the page loads the saved row. If none exists yet, it uploads what the device already has. After that, every change is saved (debounced, 0.6 seconds) and the page reloads the row whenever you switch back to the tab.
 - If the sign-in library can't load, the page shows a short notice and keeps working locally.
@@ -114,6 +122,9 @@ pages/budget.html           Monthly budget page (UI and events)
 pages/budget-core.js        Budget logic with no DOM access: parsing, money format, due-date status,
                             totals, import checks, example data. Used by the page and the unit tests.
 pages/meal-plan.html        Weekly meal plan, recipes and grocery checklist
+pages/forge.html            Forge: weekly plan, log, history, plan setup (UI)
+pages/forge-core.js         Forge logic with no DOM access: exercise library, plan builder, move/swap/missed days,
+                            weight suggestions, personal bests, week stats
 pages/waypoint.html         Waypoint: travel card picker, compare table, airline lookup (UI)
 pages/waypoint-core.js      Waypoint logic with no DOM access: scoring, airline lookup, compare filter, data checks
 pages/waypoint-data.js      Waypoint card, program and transfer-partner data (hand-maintained, with checked dates)
@@ -127,7 +138,7 @@ pages/vendor/supabase-2.119.0.js   Supabase browser library, served from this si
 assets/site.css             Shared theme: color tokens (light + dark), type, nav, cards, buttons, footer
 assets/theme.js             Auto / Light / Dark switch; adds itself to the nav, applies before paint
 supabase/setup.sql          Creates the page_state table and its row-level security rules (run once)
-tests/unit/                 Unit tests for budget-core.js, timesheet-core.js and waypoint-core.js (+ its data) (Node's built-in test runner)
+tests/unit/                 Unit tests for budget-core.js, timesheet-core.js, waypoint-core.js (+ its data) and forge-core.js (Node's built-in test runner)
 tests/browser/              Browser tests for every page (Playwright + Chromium)
 tests/browser/fixtures/     Sample budget file used by the tests (fake numbers)
 tests/serve.js              Local preview server: npm run serve
@@ -196,8 +207,8 @@ npm run test:all
 ```
 
 What's covered:
-- **Unit tests (61):** Waypoint scoring (fee limit, airline-first ranking, poor ratios, rent, Chase 5/24, reasons), airline lookup, compare filters, data-age warning, and checks on the card data file; TimeSheet hours (lunch, WTL and WTL all week, tenths, breaks, holidays), clock-out targets (8-hour, even, plan, and with a logged break), PTO accrual dates, amounts, pending/add and the cap, holiday dates and floating, closing out a week (short week and PTO, full week, floated holiday), archive rows, the planner, pasted-row import, and loading older saved data; budget number parsing, money formatting, due-date status (late, today, soon, later, short months), totals, progress bars, adding purchases without rounding drift, and import checking (valid files, bad files, trimming, clamping).
-- **Browser tests (73):**
+- **Unit tests (80):** Forge plan builder (splits by goal and days, reps by goal, exercises by session length, equipment limits, 7-day plans), plan start date, move, swap, missed days and rolling forward, weight suggestions, personal bests, week stats, log drafts and saved-state loading; Waypoint scoring (fee limit, airline-first ranking, poor ratios, rent, Chase 5/24, reasons), airline lookup, compare filters, data-age warning, and checks on the card data file; TimeSheet hours (lunch, WTL and WTL all week, tenths, breaks, holidays), clock-out targets (8-hour, even, plan, and with a logged break), PTO accrual dates, amounts, pending/add and the cap, holiday dates and floating, closing out a week (short week and PTO, full week, floated holiday), archive rows, the planner, pasted-row import, and loading older saved data; budget number parsing, money formatting, due-date status (late, today, soon, later, short months), totals, progress bars, adding purchases without rounding drift, and import checking (valid files, bad files, trimming, clamping).
+- **Browser tests (86):**
   - Every page loads with no errors and has the shared nav and footer.
   - The home page leads with "Odds & Ends" and the tools; the resume keeps Mark's name as its heading.
   - Every page fits a phone screen in dark mode.
@@ -206,6 +217,7 @@ What's covered:
   - The resume shows no private details, and the email isn't in the HTML source.
   - Budget: import (including bad files and confirmation), past months, the add-purchase bar, set total and over-plan, paid-bill grouping, collapse remembered after reload, edit mode, take-home pay entry, clear month, and phone layout.
   - Meal plan: checklist, hide pantry, copy list, uncheck all.
+  - Forge: example plan, plan setup and preview, missed workout roll-forward, log from plan with history and bests, weight suggestion next week, move and swap, cardio log and two-tap delete, empty-workout message, reload, phone layout, sync as page "forge".
   - Waypoint: data date and old-data warning, picker top 3 and reasons, airline-first ranking, fee limit and show all, 5/24 warning, remembered answers, compare by bank, airline lookup, phone layout.
   - TimeSheet: first-visit setup, week totals and pace, clock in and reload, editing days and WTL, WTL all week (and as the new-week default), closing out a week with or without PTO and "Not yet", the PTO accrual banner, logging a break, clock-out targets, planner, pasted import, backup export/restore, tabs, phone layout, and sync as page "timesheet".
   - Sync, with a fake Supabase: sign-in link email, signing in with a password (and a wrong one), setting a password, loading saved data, the first upload, sign out, and the offline fallback.

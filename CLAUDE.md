@@ -1,6 +1,6 @@
 # mhutch14.github.io
 
-Mark's personal website, "Odds & Ends", served by GitHub Pages from the `master` branch at https://mhutch14.github.io. It's mainly day-to-day life tools, each with a short name (Waypoint = travel card picker, TimeSheet = work hours & PTO, Ledger = budget, Mise = meal plan), plus a resume section. Mark's name is the heading only on the resume page; the nav brand and home heading are "Odds & Ends".
+Mark's personal website, "Odds & Ends", served by GitHub Pages from the `master` branch at https://mhutch14.github.io. It's mainly day-to-day life tools, each with a short name (Forge = workout planner, Waypoint = travel card picker, TimeSheet = work hours & PTO, Ledger = budget, Mise = meal plan), plus a resume section. Mark's name is the heading only on the resume page; the nav brand and home heading are "Odds & Ends".
 
 ## Site map
 

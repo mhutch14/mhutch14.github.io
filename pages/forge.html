@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<!--
+  Forge (/pages/forge.html): workout planner and log. Builds a weekly plan from a goal, the days you
+  train, your equipment and session length; logs strength (sets, reps, weight) and cardio (time,
+  distance); suggests next weights and tracks personal bests. Logic: forge-core.js (unit tested).
+  State in localStorage, synced through sync.js (page "forge") when signed in.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Forge · Workout Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/site.css?v=5">
+<script src="/assets/theme.js?v=1"></script>
+<style>
+.page{--maxw:1180px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+#sync{max-width:480px}
+.example{background:var(--warn-soft);color:var(--warn);border-radius:var(--radius);padding:12px 18px;font-size:14px;margin-bottom:16px}
+.tabs{display:flex;gap:4px;background:var(--surface);border-radius:980px;padding:4px;width:max-content;max-width:100%;overflow-x:auto;margin-bottom:22px}
+.tabs button{border:0;background:transparent;color:var(--muted);padding:7px 16px;border-radius:980px;cursor:pointer;font:inherit;font-size:14px;font-weight:500;white-space:nowrap}
+.tabs button:hover{color:var(--fg)}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.box{background:var(--surface);border-radius:var(--radius);padding:22px}
+.box h2{font-size:19px;margin:0 0 6px}
+.hint{color:var(--muted);font-size:13px;margin:0 0 12px}
+.weeknav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.weeknav b{font-size:20px;font-weight:600;letter-spacing:-.02em;min-width:12ch}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+@media (max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--surface);border-radius:16px;padding:14px 16px}
+.stat .v{font-size:28px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stat .l{font-size:12.5px;color:var(--muted)}
+.missed{background:var(--warn-soft);color:var(--warn);border-radius:16px;padding:12px 16px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px}
+.missed div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+@media (max-width:1000px){.days{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.days{grid-template-columns:minmax(0,1fr)}}
+.day{background:var(--surface);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.day.today{box-shadow:inset 0 0 0 2px var(--accent)}
+.day.rest{background:transparent;border:1px dashed var(--line)}
+.day .dh{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.day .dh b{font-size:14px}.day .dh span{color:var(--muted);font-size:12.5px}
+.day h3{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.day ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.day li{font-size:13.5px;line-height:1.35}
+.day li .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.day li .s{display:block;font-size:12px;color:var(--muted)}
+.day li .s.up{color:var(--good)}
+.day li select{margin-top:4px}
+.day .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
+.done{display:inline-block;font-size:12px;font-weight:500;padding:2px 9px;border-radius:980px;background:var(--good-soft);color:var(--good)}
+.btn.sm{padding:5px 12px;font-size:13px}
+select,input,textarea{font:inherit;font-size:14px;color:var(--fg);background:var(--bg);border:1px solid transparent;border-radius:10px;padding:7px 9px;min-width:0;max-width:100%}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent)}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.row2 input,.row2 select{width:100%}
+@media (max-width:480px){.row2{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;font-size:13px;padding:6px 12px;border-radius:980px;background:var(--bg);color:var(--fg);cursor:pointer;user-select:none}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip:has(input:checked){background:var(--accent);color:var(--on-accent)}
+.chip:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.sec{margin-top:16px}
+.item{background:var(--bg);border-radius:14px;padding:12px;margin-top:10px}
+.item .top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.item .top select{flex:1 1 220px}
+.sets{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 8px;align-items:center;margin-top:8px;max-width:360px}
+.sets span{font-size:12.5px;color:var(--muted)}
+.sets input,.cardio input{background:var(--surface);width:100%}
+.cardio{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;max-width:360px}
+.plain{background:none;border:0;color:var(--accent);font:inherit;font-size:13px;font-weight:500;cursor:pointer;padding:0}
+.plain.danger{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+table.pb{width:100%;border-collapse:collapse;font-size:14px}
+.pb th,.pb td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+.pb th{font-size:12px;color:var(--muted);font-weight:500}
+.pb td.n{text-align:right;font-variant-numeric:tabular-nums}
+.entry{padding:12px 0;border-top:1px solid var(--line)}
+.entry:first-of-type{border-top:0}
+.entry .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.entry p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+.preview .day{border:1px solid var(--line)}
+.note{color:var(--muted);font-size:13px;margin-top:24px;max-width:75ch}
+.msg{color:var(--good);font-size:14px;margin-left:8px}
+</style>
+</head>
+<body>
+<nav class="site-nav" style="--maxw:1180px" aria-label="Site">
+  <a class="brand" href="/">Odds &amp; Ends</a>
+  <div class="links"><a href="/">Home</a><a href="/pages/" aria-current="page">Tools</a><a href="/resume/">Resume</a></div>
+</nav>
+
+<main class="page">
+  <header class="head">
+    <div>
+      <div class="eyebrow">Workout planner</div>
+      <h1>Forge</h1>
+      <p class="sub">Plan your training week, log what you did, and see your progress.</p>
+    </div>
+    <div id="sync"></div>
+  </header>
+  <p class="example" id="exampleNote" hidden>This is an <b>example plan</b> (3 days, full body, gym). Set up your own under <b>Plan setup</b>.</p>
+
+  <div class="tabs" role="tablist" aria-label="Forge sections">
+    <button role="tab" id="t-week" aria-controls="p-week" aria-selected="true">This week</button>
+    <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log workout</button>
+    <button role="tab" id="t-history" aria-controls="p-history" aria-selected="false">History</button>
+    <button role="tab" id="t-setup" aria-controls="p-setup" aria-selected="false">Plan setup</button>
+  </div>
+
+  <!-- ===== This week ===== -->
+  <section id="p-week" role="tabpanel" aria-labelledby="t-week">
+    <div class="weeknav">
+      <button class="btn sm" id="prevWeek" type="button" aria-label="Previous week">&larr;</button>
+      <b id="weekName"></b>
+      <button class="btn sm" id="nextWeek" type="button" aria-label="Next week">&rarr;</button>
+      <button class="btn sm" id="thisWeek" type="button">Today</button>
+      <button class="btn sm" id="editPlan" type="button" aria-pressed="false">Edit exercises</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="missed" id="missed" hidden></div>
+    <div class="days" id="days"></div>
+  </section>
+
+  <!-- ===== Log ===== -->
+  <section id="p-log" role="tabpanel" aria-labelledby="t-log" hidden>
+    <form class="box" id="logForm" autocomplete="off">
+      <h2 id="logTitle">Log a workout</h2>
+      <div class="row2">
+        <label class="f">Date<input type="date" id="lgDate" required></label>
+        <label class="f">Name<input type="text" id="lgName" placeholder="e.g. Upper body"></label>
+      </div>
+      <div id="lgItems"></div>
+      <div class="sec" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="lgAdd" aria-label="Add an exercise"></select>
+        <button class="btn sm" type="button" id="lgAddBtn">Add exercise</button>
+      </div>
+      <label class="f sec">Notes<textarea id="lgNote" rows="2" placeholder="How it felt, anything to remember"></textarea></label>
+      <div class="sec"><button class="btn primary" type="submit">Save workout</button> <button class="btn" type="button" id="lgCancel">Clear</button><span class="msg" id="lgMsg" role="status"></span></div>
+    </form>
+  </section>
+
+  <!-- ===== History ===== -->
+  <section id="p-history" role="tabpanel" aria-labelledby="t-history" hidden>
+    <div class="grid2">
+      <div class="box"><h2>Personal bests</h2><div id="pbs"></div></div>
+      <div class="box"><h2>Past workouts</h2><div id="entries"></div></div>
+    </div>
+  </section>
+
+  <!-- ===== Plan setup ===== -->
+  <section id="p-setup" role="tabpanel" aria-labelledby="t-setup" hidden>
+    <div class="grid2">
+      <form class="box" id="setup">
+        <h2>Your plan</h2>
+        <p class="hint">Forge builds a repeating week from standard training templates. You can move days and swap exercises afterward.</p>
+        <label class="f">Goal<select id="suGoal"><option value="strength">Build strength and muscle</option><option value="fitness">General fitness</option><option value="weightloss">Lose weight</option></select></label>
+        <div class="sec"><div class="hint" style="margin-bottom:6px">Days you can train</div><div class="chips" id="suDays"></div></div>
+        <div class="row2 sec">
+          <label class="f">Equipment<select id="suEquip"><option value="gym">Gym</option><option value="dumbbells">Dumbbells at home</option><option value="none">No equipment</option></select></label>
+          <label class="f">Minutes per session<select id="suMin"><option value="30">30</option><option value="45">45</option><option value="60">60</option></select></label>
+        </div>
+        <div class="sec"><button class="btn primary" type="submit">Use this plan</button><span class="msg" id="suMsg" role="status"></span></div>
+        <p class="hint sec">Using a new plan replaces this week and future weeks. Your workout log and history are kept.</p>
+      </form>
+      <div class="box preview"><h2>Preview</h2><div class="days" id="suPreview" style="grid-template-columns:minmax(0,1fr)"></div></div>
+    </div>
+  </section>
+
+  <p class="note">Forge gives general training templates, not medical advice. Start lighter than you think, and check with a doctor before starting a new program if you have health concerns.</p>
+</main>
+
+<footer class="site-foot" style="--maxw:1180px"><span>Odds &amp; Ends · Mark Hutchinson</span><span><a href="/">Home</a> · <a href="/pages/">Tools</a></span></footer>
+
+<script src="forge-core.js?v=1"></script>
+<script src="vendor/supabase-2.119.0.js"></script>
+<script src="sync.js?v=8"></script>
+<script>
+'use strict';
+const F = window.ForgeCore;
+const KEY = 'forge.state.v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const today = () => F.ymd(new Date());
+const short = d => { const x = F.parse(d); return (x.getMonth() + 1) + '/' + x.getDate(); };
+const longDate = d => F.parse(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const exName = id => F.exercise(id).name;
+const target = it => it.minutes != null ? it.minutes + ' min' : it.sets + ' × ' + it.reps;
+
+let state;
+try { state = F.normalize(JSON.parse(localStorage.getItem(KEY))); } catch (_) { state = F.defaultState(); }
+if (!state.startDate) state.startDate = today();   // a plan starts the day it's set up; earlier days aren't "missed"
+let week = F.sundayOf(today()), editing = false, draft = null;
+
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) { }
+  if (window.PageSync) PageSync.save(state);
+}
+function changed() { state.example = false; persist(); render(); }
+
+/* ---------- tabs ---------- */
+const TABS = ['week', 'log', 'history', 'setup'];
+function showTab(t) {
+  TABS.forEach(x => { $('#t-' + x).setAttribute('aria-selected', x === t); $('#p-' + x).hidden = x !== t; });
+  if (t === 'history') renderHistory();
+  if (t === 'setup') fillSetup();
+}
+TABS.forEach(t => $('#t-' + t).addEventListener('click', () => showTab(t)));
+
+/* ---------- this week ---------- */
+function swapOptions(it) {
+  const ex = F.exercise(it.ex), eq = state.settings.equipment;
+  const list = ex.pattern ? F.options(ex.pattern, eq) : F.options(ex.kind, eq);
+  return list.map(o => `<option value="${o.id}"${o.id === it.ex ? ' selected' : ''}>${esc(o.name)}</option>`).join('');
+}
+function render() {
+  $('#exampleNote').hidden = !state.example;
+  const dates = F.weekDates(week), t = today();
+  $('#weekName').textContent = (week === F.sundayOf(t) ? 'This week · ' : 'Week of ') + short(dates[0]) + ' – ' + short(dates[6]);
+  $('#editPlan').setAttribute('aria-pressed', editing); $('#editPlan').textContent = editing ? 'Done editing' : 'Edit exercises';
+  // stats (for the week shown)
+  const st = F.weekStats(state, dates[0]);
+  $('#stats').innerHTML = [[st.done + ' / ' + st.planned, 'workouts done'], [st.sets, 'strength sets'], [st.cardio, 'cardio minutes'], [state.log.length, 'workouts logged in total']]
+    .map(([v, l]) => `<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+  // missed workouts (only for the current week)
+  const miss = week === F.sundayOf(t) ? F.missed(state, t) : [];
+  const open = F.nextOpenDay(state, t);
+  $('#missed').hidden = !miss.length;
+  $('#missed').innerHTML = miss.map(d => `<div><span>Missed: <b>${esc(F.plannedOn(state, d).title)}</b> on ${longDate(d)}</span>
+    ${open ? `<button class="btn sm" type="button" data-roll="${d}">Move to ${DAYN[F.weekday(open)]}</button>` : '<span>No open day left this week.</span>'}</div>`).join('');
+  // day cards
+  $('#days').innerHTML = dates.map(d => {
+    const w = F.plannedOn(state, d), logged = F.doneOn(state, d), isToday = d === t;
+    const moveSel = w ? `<select data-move="${d}" aria-label="Move ${esc(w.title)} to another day"><option value="">Move to…</option>${dates.filter(x => x !== d).map(x => `<option value="${x}">${DAYN[F.weekday(x)]} ${short(x)}</option>`).join('')}</select>` : '';
+    if (!w) return `<div class="day rest${isToday ? ' today' : ''}" data-date="${d}"><div class="dh"><b>${DAYN[F.weekday(d)]}</b><span>${short(d)}</span></div>
+      <h3>${logged.length ? esc(logged[0].title || 'Workout') : 'Rest'}</h3>${logged.length ? '<span><span class="done">Logged</span></span>' : ''}
+      <div class="acts"><button class="btn sm" type="button" data-logfree="${d}">Log a workout</button></div></div>`;
+    const items = w.items.map((it, i) => {
+      let sug = '';
+      if (it.minutes == null) { const s = F.suggest(state.log, it.ex, it.reps, d); if (s) sug = `<span class="s${s.up ? ' up' : ''}">Last: ${esc(s.last)}${s.weight ? (s.up ? ` → try ${s.weight} lb` : ` → repeat ${s.weight} lb`) : ''}</span>`; }
+      const sw = editing ? `<select data-swap="${d}" data-i="${i}" aria-label="Swap ${esc(exName(it.ex))}">${swapOptions(it)}</select>` : '';
+      return `<li>${esc(exName(it.ex))} <span class="t">${esc(target(it))}</span>${sug}${sw}</li>`;
+    }).join('');
+    return `<div class="day${isToday ? ' today' : ''}" data-date="${d}"><div class="dh"><b>${DAYN[F.weekday(d)]}</b><span>${short(d)}</span></div>
+      <h3>${esc(w.title)}</h3>${logged.length ? '<span><span class="done">Done</span></span>' : ''}<ul>${items}</ul>
+      <div class="acts">${logged.length ? '' : `<button class="btn sm primary" type="button" data-logplan="${d}">Log this</button>`}${moveSel}</div></div>`;
+  }).join('');
+}
+$('#prevWeek').onclick = () => { week = F.addDays(week, -7); render(); };
+$('#nextWeek').onclick = () => { week = F.addDays(week, 7); render(); };
+$('#thisWeek').onclick = () => { week = F.sundayOf(today()); render(); };
+$('#editPlan').onclick = () => { editing = !editing; render(); };
+$('#p-week').addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.move && el.value) { F.move(state, el.dataset.move, el.value); changed(); }
+  else if (el.dataset.swap) { F.swap(state, el.dataset.swap, +el.dataset.i, el.value); changed(); }
+});
+$('#p-week').addEventListener('click', e => {
+  const el = e.target;
+  if (el.dataset.roll) { F.rollForward(state, el.dataset.roll, today()); changed(); }
+  else if (el.dataset.logplan) { startLog(F.draftFromPlan(state, el.dataset.logplan)); }
+  else if (el.dataset.logfree) { startLog({ date: el.dataset.logfree, title: '', note: '', items: [] }); }
+});
+
+/* ---------- log a workout ---------- */
+$('#lgAdd').innerHTML = '<option value="">Choose an exercise…</option>' +
+  [['strength', 'Strength'], ['cardio', 'Cardio'], ['mobility', 'Mobility']].map(([k, label]) =>
+    `<optgroup label="${label}">${F.EXERCISES.filter(e => e.kind === k).map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}</optgroup>`).join('');
+function newItem(ex) {
+  const e = F.exercise(ex);
+  if (e.kind !== 'strength') return { ex, minutes: '', distance: '' };
+  const s = F.suggest(state.log, ex, '', draft && draft.date);
+  return { ex, sets: [0, 1, 2].map(() => ({ reps: '', weight: s && s.weight ? s.weight : '' })) };
+}
+function startLog(d) {
+  draft = d || { date: today(), title: '', note: '', items: [] };
+  $('#lgMsg').textContent = '';
+  renderLog(); showTab('log');
+}
+function renderLog() {
+  if (!draft) draft = { date: today(), title: '', note: '', items: [] };
+  $('#logTitle').textContent = draft.planDate ? 'Log: ' + (draft.title || 'workout') + ' (' + longDate(draft.planDate) + ')' : 'Log a workout';
+  $('#lgDate').value = draft.date; $('#lgName').value = draft.title || ''; $('#lgNote').value = draft.note || '';
+  $('#lgItems').innerHTML = draft.items.length ? draft.items.map((it, i) => {
+    const body = Array.isArray(it.sets)
+      ? `<div class="sets"><span></span><span>${F.exercise(it.ex).timed ? 'Seconds' : 'Reps'}</span><span>Weight (lb)</span>${it.sets.map((s, j) =>
+          `<span>Set ${j + 1}</span><input type="number" min="0" step="1" inputmode="numeric" data-i="${i}" data-j="${j}" data-k="reps" value="${esc(s.reps)}" aria-label="${esc(exName(it.ex))} set ${j + 1} reps"><input type="number" min="0" step="2.5" inputmode="decimal" data-i="${i}" data-j="${j}" data-k="weight" value="${esc(s.weight)}" aria-label="${esc(exName(it.ex))} set ${j + 1} weight">`).join('')}</div>
+         <div style="display:flex;gap:14px;margin-top:6px"><button class="plain" type="button" data-addset="${i}">+ Set</button>${it.sets.length > 1 ? `<button class="plain" type="button" data-rmset="${i}">− Set</button>` : ''}</div>`
+      : `<div class="cardio"><label class="f">Minutes<input type="number" min="0" step="1" data-i="${i}" data-k="minutes" value="${esc(it.minutes)}"></label><label class="f">Distance (mi)<input type="number" min="0" step="0.1" data-i="${i}" data-k="distance" value="${esc(it.distance)}"></label></div>`;
+    return `<div class="item" data-item="${i}"><div class="top"><b>${esc(exName(it.ex))}</b><button class="plain danger" type="button" data-rmitem="${i}">Remove</button></div>${body}</div>`;
+  }).join('') : '<p class="hint sec">Add the exercises you did, or open a planned day under This week and tap Log this.</p>';
+}
+$('#lgItems').addEventListener('input', e => {
+  const el = e.target, i = el.dataset.i; if (i == null) return;
+  const it = draft.items[+i];
+  if (el.dataset.j != null) it.sets[+el.dataset.j][el.dataset.k] = el.value === '' ? '' : Number(el.value);
+  else it[el.dataset.k] = el.value === '' ? '' : Number(el.value);
+});
+$('#lgItems').addEventListener('click', e => {
+  const d = e.target.dataset;
+  if (d.addset) { const s = draft.items[+d.addset].sets; s.push(Object.assign({}, s[s.length - 1])); renderLog(); }
+  else if (d.rmset) { draft.items[+d.rmset].sets.pop(); renderLog(); }
+  else if (d.rmitem) { draft.items.splice(+d.rmitem, 1); renderLog(); }
+});
+['lgDate', 'lgName', 'lgNote'].forEach(id => $('#' + id).addEventListener('input', () => {
+  draft.date = $('#lgDate').value; draft.title = $('#lgName').value; draft.note = $('#lgNote').value;
+}));
+$('#lgAddBtn').onclick = () => { const v = $('#lgAdd').value; if (!v) return; draft.items.push(newItem(v)); $('#lgAdd').value = ''; renderLog(); };
+$('#lgCancel').onclick = () => { draft = null; renderLog(); };
+$('#logForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!draft.date) return;
+  const items = draft.items.map(it => Array.isArray(it.sets)
+    ? { ex: it.ex, sets: it.sets.filter(s => s.reps !== '' || s.weight !== '').map(s => ({ reps: Number(s.reps) || 0, weight: Number(s.weight) || 0 })) }
+    : { ex: it.ex, minutes: Number(it.minutes) || 0, distance: Number(it.distance) || 0 })
+    .filter(it => (it.sets ? it.sets.length : it.minutes || it.distance));
+  if (!items.length) { $('#lgMsg').textContent = 'Add at least one exercise with a set or some minutes.'; $('#lgMsg').style.color = 'var(--bad)'; return; }
+  const entry = { id: Date.now(), date: draft.date, title: draft.title.trim() || 'Workout', note: draft.note.trim(), items };
+  if (draft.planDate) entry.planDate = draft.planDate;
+  state.log.push(entry);
+  draft = null; renderLog(); changed();
+  $('#lgMsg').style.color = ''; $('#lgMsg').textContent = 'Saved.';
+});
+
+/* ---------- history ---------- */
+function renderHistory() {
+  const pb = Object.values(F.bests(state.log));
+  $('#pbs').innerHTML = pb.length ? `<table class="pb"><thead><tr><th>Exercise</th><th class="n">Best</th><th class="n">Date</th></tr></thead><tbody>${
+    pb.sort((a, b) => exName(a.ex).localeCompare(exName(b.ex))).map(b => {
+      const best = b.weight ? `${b.weight} lb × ${b.reps}` : b.reps ? `${b.reps} reps` : b.distance ? `${b.distance} mi` : b.minutes ? `${b.minutes} min` : '—';
+      const date = b.date || b.distanceDate || b.minutesDate;
+      return `<tr><td>${esc(exName(b.ex))}</td><td class="n">${best}</td><td class="n">${date ? short(date) : ''}</td></tr>`;
+    }).join('')}</tbody></table>` : '<p class="hint">Log a workout to see your bests here.</p>';
+  const list = state.log.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  $('#entries').innerHTML = list.length ? list.map(e => `<div class="entry" data-id="${e.id}"><div class="top"><b>${esc(e.title)}</b><span class="hint" style="margin:0">${longDate(e.date)}</span></div>
+    <p>${e.items.map(it => esc(exName(it.ex)) + ' ' + (it.sets ? it.sets.length + '×' + (it.sets[0] ? it.sets[0].reps : '') + (it.sets.some(s => s.weight) ? ' @ ' + Math.max(...it.sets.map(s => s.weight)) + ' lb' : '') : (it.minutes ? it.minutes + ' min' : '') + (it.distance ? ' · ' + it.distance + ' mi' : ''))).join(' · ')}</p>
+    ${e.note ? `<p>${esc(e.note)}</p>` : ''}<button class="plain danger" type="button" data-del="${e.id}">Delete</button></div>`).join('')
+    : '<p class="hint">No workouts logged yet.</p>';
+}
+$('#entries').addEventListener('click', e => {
+  const id = e.target.dataset.del; if (!id) return;
+  if (e.target.dataset.armed) { state.log = state.log.filter(x => String(x.id) !== id); changed(); renderHistory(); return; }
+  e.target.dataset.armed = '1'; e.target.textContent = 'Tap again to delete';
+});
+
+/* ---------- plan setup ---------- */
+$('#suDays').innerHTML = DAYN.map((n, i) => `<label class="chip"><input type="checkbox" value="${i}">${n}</label>`).join('');
+function readSetup() {
+  return { goal: $('#suGoal').value, equipment: $('#suEquip').value, minutes: Number($('#suMin').value),
+    weekdays: [...document.querySelectorAll('#suDays input:checked')].map(i => Number(i.value)) };
+}
+function fillSetup() {
+  const s = state.settings;
+  $('#suGoal').value = s.goal; $('#suEquip').value = s.equipment; $('#suMin').value = String(s.minutes);
+  document.querySelectorAll('#suDays input').forEach(i => { i.checked = s.weekdays.includes(Number(i.value)); });
+  $('#suMsg').textContent = ''; preview();
+}
+function preview() {
+  const s = readSetup();
+  if (!s.weekdays.length) { $('#suPreview').innerHTML = '<p class="hint">Pick at least one day.</p>'; return; }
+  const t = F.buildTemplate(s);
+  $('#suPreview').innerHTML = Object.keys(t).map(d => `<div class="day"><div class="dh"><b>${DAYN[d]}</b></div><h3>${esc(t[d].title)}</h3>
+    <ul>${t[d].items.map(it => `<li>${esc(exName(it.ex))} <span class="t">${esc(target(it))}</span></li>`).join('')}</ul></div>`).join('');
+}
+$('#setup').addEventListener('change', preview);
+$('#setup').addEventListener('submit', e => {
+  e.preventDefault();
+  const s = readSetup();
+  if (!s.weekdays.length) { $('#suMsg').style.color = 'var(--bad)'; $('#suMsg').textContent = 'Pick at least one day.'; return; }
+  state.settings = s; state.template = F.buildTemplate(s);
+  // the new plan starts today: earlier days keep what was logged, and later edits are cleared
+  state.startDate = today();
+  Object.keys(state.overrides).forEach(d => { if (d >= today()) delete state.overrides[d]; });
+  week = F.sundayOf(today()); changed();
+  $('#suMsg').style.color = ''; $('#suMsg').textContent = 'Plan updated. See This week.';
+});
+
+/* ---------- start ---------- */
+render(); renderLog();
+if (window.PageSync) PageSync.init({
+  page: 'forge', mount: $('#sync'), initial: () => state,
+  onData: d => { if (d && d.settings) { state = F.normalize(d); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) { } render(); renderHistory(); } }
+});
+</script>
+</body>
+</html>
