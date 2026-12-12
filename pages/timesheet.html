@@ -267,7 +267,7 @@ label.f{display:block;margin:14px 0 0;font-size:12.5px;color:var(--mut)} label.f
         <div class="tile big"><div class="lbl">Plan</div><input type="time" id="planDept" title="Planned departure time"><div class="sub" id="planH"></div>
           <label class="switch" style="margin-top:8px"><input type="checkbox" id="planWtl"> Plan WTL</label></div>
       </div>
-      <p class="muted" style="margin:14px 0 0;font-size:12.5px"><b style="color:var(--tx)">8-hour</b>: when you hit 8.0 hours today. <b style="color:var(--tx)">Even</b>: the earliest you can leave and still be on pace for 8 h/day this week (“—” means you're already ahead). <b style="color:var(--tx)">Plan</b>: hours you'd have if you left at your planned time.</p>
+      <p class="muted" style="margin:14px 0 0;font-size:12.5px"><b style="color:var(--tx)">8-hour</b>: when you hit 8.0 hours today. <b style="color:var(--tx)">Even</b>: the earliest you can leave and still be on pace for 8 h a day this week, up to 40 (Saturday aims for 40, not overtime; “—” means you're already ahead). <b style="color:var(--tx)">Plan</b>: hours you'd have if you left at your planned time.</p>
     </article>
   </div>
  </div>
@@ -346,12 +346,13 @@ label.f{display:block;margin:14px 0 0;font-size:12.5px;color:var(--mut)} label.f
         <li><b>Breaks</b> (clocked out and back in) are subtracted from that day's paid hours. Don't log your normal lunch — it's automatic.</li>
         <li><b>New week</b> (Sunday): last week is archived and cleared. If it's under 40 hours you're asked whether to cover the gap with PTO.</li>
         <li><b>PTO accrues</b> on the Friday ending the first full week of each month; you're asked before it's added, capped at 1.5× your annual accrual.</li>
-        <li><b>Even clock out</b> is the earliest you can leave and still be on pace for 8 hours a day this week.</li>
+        <li><b>Even clock out</b> is the earliest you can leave and still be on pace for 8 hours a day this week. The pace stops at 40, so on Saturday it shows when you reach 40, not 48.</li>
       </ul>
     </article>
     <article class="card">
       <div class="card-h"><h3>Version history</h3></div>
       <div class="ver">
+        <b>2.2.2</b><span>Saturday expects 40 hours (not 48), so the even clock-out targets 40 with no overtime.</span>
         <b>2.2.1</b><span>Fixed: logged breaks now move the 8-hour, even and plan clock-out times.</span>
         <b>2.2.0</b><span>WTL all week (and as the default for new weeks).</span>
         <b>2.1.0</b><span>Moved into Odds &amp; Ends: site look, light/dark mode, sync across devices when signed in.</span>
@@ -375,7 +376,7 @@ label.f{display:block;margin:14px 0 0;font-size:12.5px;color:var(--mut)} label.f
 
 <footer class="site-foot" style="--maxw:1280px"><span>Odds &amp; Ends · Mark Hutchinson</span><span><a href="/">Home</a> · <a href="/pages/">Tools</a></span></footer>
 
-<script src="timesheet-core.js?v=3"></script>
+<script src="timesheet-core.js?v=4"></script>
 <script src="vendor/supabase-2.119.0.js"></script>
 <script src="sync.js?v=8"></script>
 <script>
@@ -439,7 +440,7 @@ function derive() {
   const u = state.user, wk = state.week;
   const cur = wk.sunday === sundayOf(today);
   const days = Core.weekDays(wk, u.lunch, state.hol.edits);
-  const total = Core.weekTotal(days), dow = n.getDay(), goal = dow * 8;
+  const total = Core.weekTotal(days), dow = n.getDay(), goal = Core.expectedBy(dow);
   const ahead = r1(total - goal), rem = Math.max(0, r1(40 - total));
   const td = cur ? days[dow] : null;
   const D = { n, today, nm, cur, days, total, rem, ahead, goal, td, dow };

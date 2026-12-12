@@ -119,6 +119,8 @@ const TimeCore = (() => {
     });
   }
   const weekTotal = days => r1(days.reduce((s, x) => s + (x.paid || 0), 0));
+  // hours expected by the end of a weekday: 8 a day from Monday, capped at the 40-hour week (Saturday expects no overtime)
+  const expectedBy = dow => Math.min(dow * DAY_H, WEEK_H);
 
   // Holiday "floating": a floatable holiday week with >=44 paid hours banks the holiday and costs max(0, 48 - hours) PTO
   function floatCheck(days, banked) {
@@ -268,7 +270,7 @@ const TimeCore = (() => {
 
   return { DAY_H, WEEK_H, pad, ymd, parse, addDays, sundayOf, r1, toMin, fromMin, fmt12, calcHrs, calcCIOHrs, calcMinTime,
     PTO_TABLE, annualAccrual, maxAccrual, serviceYears, accAmt, calcAccDate, HOLS, defaultHolidayDates, holidaysFor, holidayOn,
-    blankDay, dayPaid, weekDays, weekTotal, floatCheck, shortDate, defaultState, mergeState, newWeek, setWeekWtl, allWtl,
+    blankDay, dayPaid, weekDays, weekTotal, expectedBy, floatCheck, shortDate, defaultState, mergeState, newWeek, setWeekWtl, allWtl,
     archiveEntries, upsertArchive, closeout, applyCloseout, accrualCheck, applyAccrual, targets, plan,
     parseTimeLoose, parseDateLoose, parseImport };
 })();

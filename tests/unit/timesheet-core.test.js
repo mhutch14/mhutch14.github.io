@@ -303,3 +303,19 @@ test("floating a holiday in a 48+ hour week, or without PTO tracking, costs no P
 function goodFridayWeekAt(h) {
   return week("2026-03-29", [{}, ...[1, 2, 3, 4].map(() => ({ in: t(7), out: t(7) + h * 60 })), {}, {}]);
 }
+
+test("expected hours build 8 a day Monday to Friday and stop at 40 (Saturday doesn't expect overtime)", () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(C.expectedBy), [0, 8, 16, 24, 32, 40, 40]);
+});
+
+test("Saturday: the even clock-out is when you reach 40 for the week, not 48", () => {
+  // Mon-Thu 8.0 each, Fri 6.0 = 38 h; Saturday clocked in at 7:00, now 7:30
+  const w = week("2026-03-01", [{}, ...[1, 2, 3, 4].map(() => ({ in: t(7), out: t(15, 30) })), { in: t(7), out: t(13, 30) }, { in: t(7), out: t(7, 30) }]);
+  const days = C.weekDays(w, LUNCH, {});
+  assert.equal(C.weekTotal(days), 38.5);
+  const ahead = C.r1(C.weekTotal(days) - C.expectedBy(6));
+  assert.equal(ahead, -1.5);
+  const T = C.targets(days[6], ahead, t(7, 30), null, false, LUNCH);
+  assert.equal(T.need, 2, "2 hours on Saturday reaches 40");
+  assert.equal(C.fmt12(T.even), "8:57 AM");
+});

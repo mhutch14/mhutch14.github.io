@@ -263,3 +263,17 @@ test("backup: export downloads the whole sheet, and restoring it brings it back"
   assert.equal(await page.inputValue("#ptoBank"), "12.5", "a bad file changes nothing");
   await page.context().close();
 });
+
+test("Saturday expects 40 hours, not 48: ahead/behind and the even clock-out aim for 40", async () => {
+  // Mon-Thu 8.0, Fri 6.0 = 38 h; Saturday Mar 7, 2026 clocked in at 7:00, now 7:30
+  const days = [{}, ...[1, 2, 3, 4].map(() => ({ in: 420, out: 930 })), { in: 420, out: 810 }, { in: 420, out: 450 }];
+  const page = await openPage(browser, server.url);
+  await page.clock.setFixedTime(new Date(2026, 2, 7, 7, 30));
+  await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(withSaved({ week: { sunday: "2026-03-01", days } }))]);
+  await page.goto(server.url + "/pages/timesheet.html");
+  await page.waitForSelector("#days .day");
+  assert.equal(await text(page, "#wkAhead"), "-1.5");
+  assert.match(await text(page, "#wkAheadSub"), /40 h expected by end of Sat/);
+  assert.equal(await text(page, "#evenOut"), "8:57 AM");
+  await page.context().close();
+});
