@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<!--
+  Habit tracker (/pages/streak.html), "Streak".
+  Habits to build (tick the day you do it) and habits to quit (tick the day you stayed clear),
+  each on its own schedule: every day, at least N times a week, or set weekdays.
+  Shows current and best streaks, 7/30-day or weekly consistency, a 14-day strip and a 26-week calendar.
+  Any past day can be ticked or cleared.
+  Data: localStorage "streak-v1" on this device, synced to Supabase as page "streak" when signed in.
+  Logic (schedules, streaks, percentages, cleaning synced data) lives in streak-core.js and is unit-tested.
+  The page ships with two clearly labeled example habits; adding a habit or "Clear the examples" removes them.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Streak · Habit Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/site.css?v=5">
+<script src="/assets/theme.js?v=1"></script>
+<style>
+.page{--maxw:1100px}
+.note{font-size:13px;color:var(--muted);margin:10px 0 0}
+.note.example{color:var(--tomato);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.note .btn{padding:5px 12px;font-size:13px}
+#sync{margin-top:12px}
+.k-build{--c:var(--good);--cs:var(--good-soft)}.k-quit{--c:var(--warn);--cs:var(--warn-soft)}
+
+/* summary tiles */
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:28px}
+@media (max-width:700px){.summary{grid-template-columns:minmax(0,1fr)}}
+.tile{padding:18px 20px}
+.tile .v{font-family:var(--display);font-weight:600;font-size:34px;line-height:1.1;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .s{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+
+/* habit columns */
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+@media (max-width:860px){.board{grid-template-columns:minmax(0,1fr)}}
+.col-head h2{display:flex;align-items:center;gap:10px}
+.col-head h2 i{width:12px;height:12px;border-radius:4px;background:var(--c)}
+.col-head p{margin:0 0 12px;color:var(--muted);font-size:14px}
+.list{display:grid;gap:12px}
+.card{padding:18px;border:2px solid transparent}
+.card.sel{border-color:var(--c)}
+.top1{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.top1 h3{margin:0;font-family:var(--display);font-weight:600;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
+.chip{display:inline-block;font-size:12px;font-weight:500;padding:2px 10px;border-radius:980px;background:var(--cs);color:var(--fg);margin-top:6px}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts .btn{padding:6px 12px;font-size:13px}
+.mid{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin:14px 0}
+.today{flex:1 1 200px;min-height:52px;font:inherit;font-weight:600;font-size:16px;border-radius:980px;border:2px solid var(--c);color:var(--c);background:var(--surface);cursor:pointer;padding:0 16px}
+.today.on{background:var(--c);color:var(--surface)}
+.streak{display:flex;align-items:baseline;gap:8px}
+.streak b{font-family:var(--display);font-weight:600;font-size:42px;line-height:1;color:var(--c);font-variant-numeric:tabular-nums}
+.streak span{font-size:13px;color:var(--muted);line-height:1.3}
+.wkline{font-size:14px;color:var(--muted);margin:-4px 0 10px}
+.wkline b{color:var(--fg)}
+.strip{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px}
+.d,.h{padding:0;border:0;border-radius:6px;background:var(--line);cursor:pointer}
+.d{min-height:30px}
+.d.on,.h.on{background:var(--c)}
+.d.off,.h.off{background:repeating-linear-gradient(45deg,var(--line) 0 3px,transparent 3px 6px)}
+.d.off.on,.h.off.on{background:var(--c)}
+.d.pre,.h.pre{opacity:.45}
+.d.t,.h.t{box-shadow:inset 0 0 0 2px var(--fg)}
+.sl{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-top:4px}
+.bars{display:grid;gap:6px;margin-top:12px}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.bar .tr{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar .tr b{display:block;height:100%;background:var(--c);border-radius:4px}
+.bar em{font-style:normal;text-align:end;font-variant-numeric:tabular-nums}
+.bar strong{color:var(--fg)}
+.empty{padding:18px;color:var(--muted)}
+
+/* calendar for the selected habit */
+.detail{margin-top:32px;padding:22px}
+.detail .subl{margin:2px 0 14px;color:var(--muted)}
+.dstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media (max-width:700px){.dstats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dstats div{border-left:3px solid var(--c);padding-left:10px}
+.dstats b{display:block;font-family:var(--display);font-weight:600;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.dstats small{color:var(--muted);font-size:13px}
+.heatbox{overflow-x:auto;padding-bottom:6px}
+.heatgrid{display:grid;grid-template-columns:auto max-content;gap:4px 8px}
+.months,.heat{display:grid;grid-auto-flow:column;grid-auto-columns:16px;gap:4px}
+.months{font-size:12px;color:var(--muted);height:18px}
+.months span{white-space:nowrap}
+.heat{grid-template-rows:repeat(7,16px)}
+.wd{display:grid;grid-template-rows:repeat(7,16px);gap:4px;font-size:12px;color:var(--muted);line-height:16px}
+.h{width:16px;height:16px;border-radius:4px}
+.h.fut{visibility:hidden}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+
+/* add form and dialog */
+.add{margin-top:32px;padding:22px}
+.add form{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.field{flex:1 1 240px;min-width:0;font:inherit;font-size:16px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:980px;overflow:hidden;background:var(--bg);flex-wrap:wrap}
+.seg label{display:flex;align-items:center;padding:9px 14px;cursor:pointer;font-size:14px;font-weight:500}
+.seg input,.dd input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--fg);color:var(--bg)}
+.seg label:has(input:focus-visible),.dd label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.sched{display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:100%}
+.sched .lab{font-weight:600;font-size:14px}
+.sched .wk,.sched .dd{display:none;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
+.sched:has(input[value=week]:checked) .wk,.sched:has(input[value=days]:checked) .dd{display:flex}
+.sched select{font:inherit;font-size:16px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.dd label{display:flex;align-items:center;justify-content:center;min-width:46px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;font-size:14px;font-weight:500}
+.dd label:has(input:checked){background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.quick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;font-size:14px;color:var(--muted)}
+.quick .btn{padding:6px 14px;font-size:13px}
+dialog{border:0;border-radius:var(--radius);background:var(--surface);color:var(--fg);padding:22px;width:min(460px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{margin:0 0 12px;font-family:var(--display);font-weight:600;font-size:20px}
+dialog .field{width:100%}
+dialog .sched{margin-top:12px}
+dialog .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+@media (prefers-reduced-motion:no-preference){.today,.d,.h{transition:background-color .15s}}
+@media (max-width:600px){.streak b{font-size:34px}.bar{grid-template-columns:4.8em minmax(0,1fr) 5em}}
+</style>
+</head>
+<body>
+<nav class="site-nav" style="--maxw:1100px" aria-label="Site">
+  <a class="brand" href="/">Odds &amp; Ends</a>
+  <div class="links"><a href="/">Home</a><a href="/pages/" aria-current="page">Tools</a><a href="/resume/">Resume</a></div>
+</nav>
+
+<main class="page">
+  <header class="page-head">
+    <div class="eyebrow">Habit tracker</div>
+    <h1>Streak</h1>
+    <p class="sub">Tick off habits you're building and habits you're quitting, each on its own schedule, and watch the streaks grow.</p>
+    <p class="note example" id="exampleNote" hidden><span>These are example habits with made-up days. Add your own habit below and they go away.</span><button class="btn" type="button" id="clearEx">Clear the examples</button></p>
+    <div id="sync"></div>
+  </header>
+
+  <div class="summary" id="sum"></div>
+
+  <section class="board" aria-label="Habits">
+    <div class="k-build">
+      <div class="col-head"><h2><i></i>Building</h2><p>Habits you want more of. Tick the day you do it.</p></div>
+      <div class="list" id="list-build"></div>
+    </div>
+    <div class="k-quit">
+      <div class="col-head"><h2><i></i>Quitting</h2><p>Habits you want to stop. Tick the day you stayed clear of it.</p></div>
+      <div class="list" id="list-quit"></div>
+    </div>
+  </section>
+
+  <section class="panel detail" id="detail" hidden></section>
+
+  <section class="panel add" aria-labelledby="add-h">
+    <h2 id="add-h">Add a habit</h2>
+    <form id="add" autocomplete="off">
+      <input class="field" id="hname" maxlength="60" placeholder="e.g. Work out, No drinking" aria-label="Habit name">
+      <div class="seg" role="radiogroup" aria-label="Kind of habit">
+        <label><input type="radio" name="kind" id="kind-build" value="build" checked>Build it</label>
+        <label><input type="radio" name="kind" id="kind-quit" value="quit">Quit it</label>
+      </div>
+      <div id="asched" style="width:100%"></div>
+      <button class="btn primary" type="submit">Add habit</button>
+    </form>
+    <div class="quick" id="quick"></div>
+  </section>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+<footer class="site-foot" style="--maxw:1100px"><span>Mark Hutchinson</span><span><a href="/pages/">All tools</a> · <a href="/">Home</a></span></footer>
+
+<script src="vendor/supabase-2.119.0.js"></script>
+<script src="sync.js?v=8"></script>
+<script src="streak-core.js?v=1"></script>
+<script>
+{
+const S = StreakCore;
+const { key, parse, add, monday, nice, esc, WD, MON, ORDER } = S;
+const $ = id => document.getElementById(id);
+const KEY = "streak-v1";
+
+let today = new Date(), tk = key(today), sel = null;
+let state; try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+state = state && Array.isArray(state.habits) ? S.clean(state, today) : S.exampleData(today, S.newId);
+
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  window.PageSync && PageSync.save(state);
+}
+const habits = () => state.habits.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+const find = id => state.habits.find(h => h.id === id);
+
+function renderSum() {
+  const hs = state.habits, due = hs.filter(h => S.dueToday(h, today)), t = due.filter(h => S.done(h, tk)).length;
+  let top = null, ts = 0; for (const h of hs) { const n = S.streak(h, today); if (n > ts) { ts = n; top = h; } }
+  const avg = hs.length ? Math.round(hs.reduce((a, h) => a + S.consistency(h, today).p, 0) / hs.length) : 0;
+  const tu = top ? S.unit(top, ts).replace(/ in a row$/, "") : "days";
+  $("sum").innerHTML = `<div class="panel tile"><span class="eyebrow">Today</span><div class="v">${t} of ${due.length}</div><div class="s">habits due today, ticked off</div></div>
+  <div class="panel tile"><span class="eyebrow">Longest current streak</span><div class="v">${ts} ${esc(tu)}</div><div class="s">${top ? esc(top.name) : "No streak yet"}</div></div>
+  <div class="panel tile"><span class="eyebrow">On schedule lately</span><div class="v">${avg}%</div><div class="s">average across your habits</div></div>`;
+}
+
+function dayBtn(h, s, d, st, cls) {
+  const dk = key(d), o = S.done(h, dk), off = !S.isSched(s, d);
+  const label = `${WD[d.getDay()]} ${nice(d)} ${d.getFullYear()}, ${o ? "done" : "not done"}${off ? ", rest day" : ""}`;
+  return `<button type="button" class="${cls}${o ? " on" : ""}${off ? " off" : ""}${dk < st ? " pre" : ""}${dk === tk ? " t" : ""}" data-act="day" data-id="${esc(h.id)}" data-k="${dk}" data-key="${cls}-${esc(h.id)}-${dk}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${o}"></button>`;
+}
+
+function card(h) {
+  const s = S.sched(h.sched), on = S.done(h, tk), n = S.streak(h, today), st = S.startOf(h, today), quit = h.kind === "quit";
+  const days = [...Array(14)].map((_, i) => add(today, i - 13));
+  const bar = (lab, x) => `<div class="bar"><span>${lab}</span><div class="tr"><b style="width:${x.p}%"></b></div><em><strong>${x.p}%</strong> ${x.c}/${x.span}</em></div>`;
+  const rest = !on && ((s.t === "days" && !S.isSched(s, today)) || (s.t === "week" && S.weekCount(h, monday(today), today) >= s.n));
+  const label = on ? (quit ? "Clear today ✓" : "Done today ✓") : rest ? (quit ? "Off day · tick if you stayed clear" : "Rest day · tick if you did it") : (quit ? "Stayed clear today" : "Did it today");
+  const tw = s.t === "week" ? S.thisWeek(h, today) : null;
+  const wk = tw ? `<p class="wkline">This week: <b>${tw.c} of ${s.n}</b>${tw.c >= s.n ? " · goal met" : ""} · weeks run Monday to Sunday</p>` : "";
+  const sub = !on && n > 0 && !rest ? "keep it going today" : "best: " + S.best(h, today);
+  const bars = s.t === "week" ? bar("This week", tw) + bar("Last 4 wks", S.lastWeeks(h, 4, today)) : bar("7 days", S.pct(h, 7, today)) + bar("30 days", S.pct(h, 30, today));
+  const id = esc(h.id);
+  return `<article class="panel card k-${quit ? "quit" : "build"}${sel === h.id ? " sel" : ""}" data-habit="${id}">
+  <div class="top1"><div><h3>${esc(h.name)}</h3><span class="chip">${esc(S.schedText(s))}</span></div><div class="acts">
+   <button class="btn" type="button" data-act="sel" data-id="${id}" data-key="s-${id}">Calendar</button>
+   <button class="btn" type="button" data-act="edit" data-id="${id}" data-key="e-${id}">Edit</button>
+   <button class="btn" type="button" data-act="del" data-id="${id}" data-key="x-${id}">Delete</button></div></div>
+  <div class="mid"><button type="button" class="today${on ? " on" : ""}" data-act="today" data-id="${id}" data-key="t-${id}" aria-pressed="${on}">${label}</button>
+   <div class="streak"><b>${n}</b><span>${S.unit(h, n)}<br>${sub}</span></div></div>
+  ${wk}
+  <div class="strip">${days.map(d => dayBtn(h, s, d, st, "d")).join("")}</div>
+  <div class="sl"><span>${nice(days[0])}</span><span>Last 14 days · tap a day to fix it</span><span>Today</span></div>
+  <div class="bars">${bars}</div></article>`;
+}
+
+function renderDetail() {
+  const h = find(sel), box = $("detail");
+  if (!h) { box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false; box.className = "panel detail k-" + (h.kind === "quit" ? "quit" : "build");
+  const s = S.sched(h.sched), st = S.startOf(h, today), W = 26, first = add(monday(today), -7 * (W - 1));
+  let cells = "", months = "";
+  for (let w = 0; w < W; w++) {
+    const ws = add(first, 7 * w); let lab = "";
+    for (let i = 0; i < 7; i++) { const d = add(ws, i); if (d.getDate() === 1) lab = MON[d.getMonth()]; }
+    if (w === 0) lab = MON[ws.getMonth()];
+    months += `<span>${lab}</span>`;
+    for (let i = 0; i < 7; i++) { const d = add(ws, i); cells += d > today ? `<span class="h fut"></span>` : dayBtn(h, s, d, st, "h"); }
+  }
+  const n = S.streak(h, today), c = S.consistency(h, today);
+  const clab = s.t === "week" ? (S.lastWeeks(h, 4, today).span ? "weeks on target, last 4" : "this week so far") : "on schedule, last 30 days";
+  box.innerHTML = `<h2>${esc(h.name)}</h2><p class="subl">${h.kind === "quit" ? "Quitting" : "Building"} · ${esc(S.schedText(s))} · tracked since ${nice(parse(st))}</p>
+  <div class="dstats"><div><b>${n}</b><small>current streak, ${esc(S.unit(h, n).replace(/ in a row$/, ""))}</small></div>
+  <div><b>${S.best(h, today)}</b><small>best streak</small></div>
+  <div><b>${c.p}%</b><small>${clab}</small></div>
+  <div><b>${S.doneKeys(h).length}</b><small>${h.kind === "quit" ? "clean days" : "days done"} in total</small></div></div>
+  <div class="heatbox" id="heatbox"><div class="heatgrid"><span></span><div class="months">${months}</div>
+  <div class="wd">${ORDER.map((i, j) => `<span>${j % 2 ? "" : WD[i]}</span>`).join("")}</div><div class="heat">${cells}</div></div></div>
+  <p class="hint">Each column is a week, Monday at the top, newest on the right.${s.t === "days" ? " Striped squares are rest days." : ""} Tap any past day to tick it or clear it.</p>`;
+  const hb = $("heatbox"); hb.scrollLeft = hb.scrollWidth;
+}
+
+function schedUI(p, cur) {
+  const s = S.sched(cur), dd = s.t === "days" ? s.d : new Set([1, 3, 5]);
+  return `<div class="sched"><span class="lab">How often</span>
+  <div class="seg" role="radiogroup" aria-label="How often">${[["daily", "Every day"], ["week", "Times a week"], ["days", "Certain days"]].map(([v, l]) =>
+    `<label><input type="radio" name="${p}freq" id="${p}freq-${v}" value="${v}"${s.t === v ? " checked" : ""}>${l}</label>`).join("")}</div>
+  <div class="wk"><span>At least</span><select id="${p}n" aria-label="Times a week">${[1, 2, 3, 4, 5, 6].map(i => `<option value="${i}"${(s.t === "week" ? s.n : 2) === i ? " selected" : ""}>${i}</option>`).join("")}</select><span>times a week</span></div>
+  <div class="dd" role="group" aria-label="Days of the week">${ORDER.map(i => `<label><input type="checkbox" id="${p}d${i}" value="${i}"${dd.has(i) ? " checked" : ""}>${WD[i]}</label>`).join("")}</div></div>`;
+}
+const readSched = p => S.schedString(document.querySelector(`input[name="${p}freq"]:checked`)?.value || "daily", $(p + "n")?.value, ORDER.filter(i => $(p + "d" + i)?.checked));
+
+function render() {
+  const fk = document.activeElement?.dataset?.key;
+  if (sel && !find(sel)) sel = null;
+  if (!sel && state.habits.length) sel = habits()[0].id;
+  $("exampleNote").hidden = !state.example;
+  renderSum();
+  for (const kind of ["build", "quit"]) {
+    const hs = habits().filter(h => h.kind === kind);
+    $("list-" + kind).innerHTML = hs.length ? hs.map(card).join("") : `<div class="panel empty">${kind === "build" ? "No habits to build yet. Add one below, like working out." : "No habits to quit yet. Add one below, like drinking."}</div>`;
+  }
+  renderDetail();
+  const names = new Set(state.example ? [] : state.habits.map(h => h.name.toLowerCase()));
+  const sug = [["Work out", "build", "week:2"], ["No drinking", "quit", "daily"], ["Read 20 minutes", "build", "daily"], ["No fast food", "quit", "daily"]].filter(x => !names.has(x[0].toLowerCase()));
+  $("quick").innerHTML = sug.length ? `<span>Quick add:</span>` + sug.map(([n, k, sc]) => `<button class="btn" type="button" data-act="quick" data-n="${esc(n)}" data-kind="${k}" data-s="${sc}" data-key="q-${esc(n)}">${esc(n)}${sc !== "daily" ? " · " + esc(S.schedText(sc)) : ""}</button>`).join("") : "";
+  if (fk) document.querySelector(`[data-key="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true });
+}
+
+function create(name, kind, sched) {
+  name = String(name).trim().slice(0, 60); if (!name) return false;
+  if (state.example) state = { habits: [] };
+  const h = { id: S.newId(), name, kind: kind === "quit" ? "quit" : "build", sched: sched || "daily", created: tk, order: Date.now(), days: {} };
+  state.habits.push(h); sel = h.id; persist(); render(); return true;
+}
+function toggle(id, k) {
+  const h = find(id); if (!h || k > tk) return;
+  if (S.done(h, k)) delete h.days[k]; else h.days[k] = true;
+  persist(); render();
+}
+
+let back = null;
+function openDlg(html, onOk) {
+  back = document.activeElement?.dataset?.key || null;
+  const f = $("dlgForm"); f.innerHTML = html;
+  f.onsubmit = e => { if (!e.submitter || e.submitter.value === "ok") onOk(); };
+  f.querySelectorAll("[data-close]").forEach(b => b.onclick = () => $("dlg").close());
+  $("dlg").showModal();
+}
+$("dlg").addEventListener("close", () => { if (back) document.querySelector(`[data-key="${CSS.escape(back)}"]`)?.focus(); });
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const id = b.dataset.id, a = b.dataset.act;
+  if (a === "today") toggle(id, tk);
+  else if (a === "day") toggle(id, b.dataset.k);
+  else if (a === "sel") { sel = id; render(); $("detail").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }
+  else if (a === "quick") create(b.dataset.n, b.dataset.kind, b.dataset.s);
+  else if (a === "edit") {
+    const h = find(id); if (!h) return;
+    openDlg(`<h3>Edit habit</h3><input class="field" id="rn" maxlength="60" aria-label="Habit name" value="${esc(h.name)}">${schedUI("e", h.sched)}
+      <p class="hint">Changing the schedule recounts your streaks. Your ticked days stay as they are.</p>
+      <div class="btns"><button class="btn" type="button" value="cancel" data-close>Cancel</button><button class="btn primary" value="ok">Save</button></div>`, () => {
+      const name = $("rn").value.trim().slice(0, 60);
+      if (name) h.name = name;
+      h.sched = readSched("e"); persist(); render();
+    });
+  }
+  else if (a === "del") {
+    const h = find(id); if (!h) return;
+    openDlg(`<h3>Delete “${esc(h.name)}”?</h3><p style="margin:0;color:var(--muted)">This removes the habit and all ${S.doneKeys(h).length} ticked days. It can't be undone.</p>
+      <div class="btns"><button class="btn" type="button" value="cancel" data-close>Keep it</button><button class="btn danger" value="ok">Delete</button></div>`, () => {
+      state.habits = state.habits.filter(x => x.id !== id); persist(); render();
+    });
+  }
+});
+$("clearEx").onclick = () => { state = { habits: [] }; sel = null; persist(); render(); $("hname").focus(); };
+$("asched").innerHTML = schedUI("a", "daily");
+$("add").addEventListener("submit", e => {
+  e.preventDefault();
+  const kind = document.querySelector("input[name=kind]:checked")?.value || "build";
+  if (create($("hname").value, kind, readSched("a"))) { $("hname").value = ""; $("afreq-daily").checked = true; }
+  $("hname").focus();
+});
+
+// a new day starts at local midnight
+setInterval(() => { const n = new Date(); if (key(n) !== tk) { today = n; tk = key(n); render(); } }, 60000);
+
+render();
+if (window.PageSync) PageSync.init({
+  page: "streak",
+  mount: $("sync"),
+  initial: () => state,
+  onData: d => { if (d && Array.isArray(d.habits)) { state = S.clean(d, today); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} render(); } }
+});
+}
+</script>
+</body>
+</html>

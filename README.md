@@ -1,6 +1,6 @@
 # mhutch14.github.io
 
-**Odds & Ends**, Mark Hutchinson's personal website: a set of **life tools** for day-to-day planning, like a workout planner (**Forge**), a travel credit card picker (**Waypoint**), a work time sheet (**TimeSheet**), a monthly budget (**Ledger**) and a weekly meal plan with a grocery checklist (**Mise**), plus an online **resume**. Tool data can sync between phone and laptop.
+**Odds & Ends**, Mark Hutchinson's personal website: a set of **life tools** for day-to-day planning, like a habit tracker (**Streak**), a workout planner (**Forge**), a travel credit card picker (**Waypoint**), a work time sheet (**TimeSheet**), a monthly budget (**Ledger**) and a weekly meal plan with a grocery checklist (**Mise**), plus an online **resume**. Tool data can sync between phone and laptop.
 
 **Live site: https://mhutch14.github.io**
 
@@ -9,6 +9,7 @@
 | Home | https://mhutch14.github.io/ |
 | Resume | https://mhutch14.github.io/resume/ |
 | Tools | https://mhutch14.github.io/pages/ |
+| Streak (habit tracker) | https://mhutch14.github.io/pages/streak.html |
 | Forge (workout planner) | https://mhutch14.github.io/pages/forge.html |
 | Waypoint (travel card picker) | https://mhutch14.github.io/pages/waypoint.html |
 | TimeSheet (weekly hours & PTO) | https://mhutch14.github.io/pages/timesheet.html |
@@ -22,13 +23,21 @@
 ### Everywhere
 - **Menu:** Home, Tools and Resume are at the top of every page.
 - **Light / dark:** the round button at the end of the menu cycles **Auto** (follows your device), **Light** and **Dark**. Each browser remembers your choice.
-- **Syncing between devices:** Forge, TimeSheet, Ledger and Mise each have a **"Sign in to sync"** box. Enter your email, tap **Email me a link**, and open the link in that email *on the same device*. That browser stays signed in. Once signed in, tap **Set password**; then on a device where you can't open your email (like a work computer) tap **Have a password? Sign in with it** and use your email and password. Changes then save to your account and show up on your other signed-in devices when you open or switch back to the page. Signed out or offline, each page still works and saves to that device only.
+- **Syncing between devices:** Streak, Forge, TimeSheet, Ledger and Mise each have a **"Sign in to sync"** box. Enter your email, tap **Email me a link**, and open the link in that email *on the same device*. That browser stays signed in. Once signed in, tap **Set password**; then on a device where you can't open your email (like a work computer) tap **Have a password? Sign in with it** and use your email and password. Changes then save to your account and show up on your other signed-in devices when you open or switch back to the page. Signed out or offline, each page still works and saves to that device only.
 - **Seeing an old version?** Browsers can keep a page for up to 10 minutes. Force a refresh with **Ctrl+Shift+R** (**Cmd+Shift+R** on a Mac), or open the page in a new tab on a phone.
 
 ### Resume
 - Shows experience, education, skills and contact links (email, GitHub, LinkedIn).
 - **Copy** next to the email puts the address on your clipboard.
 - **Print or save as PDF** opens your browser's print dialog with a clean, print-friendly layout (menu, footer and buttons are hidden on paper).
+
+### Streak (habit tracker)
+- **Two columns:** *Building* for habits you want more of (tick the day you do it) and *Quitting* for habits you want to stop (tick the day you stayed clear of it).
+- **Schedules:** each habit runs **Every day**, **Times a week** (at least N times, weeks run Monday to Sunday) or on **Certain days** (pick weekdays). Set it when you add a habit, or later with **Edit**. Changing it recounts the streaks; ticked days stay.
+- **Streaks:** daily and set-day habits count scheduled days in a row (rest days are skipped, and today doesn't break a streak until it's over). Weekly habits count weeks in a row that hit the goal, and show "This week: 1 of 2".
+- **Fixing a day:** tap any square in a habit's last-14-days strip, or open **Calendar** for a 26-week grid where any past day can be ticked or cleared.
+- **Consistency bars:** last 7 and 30 days (scheduled days only), or this week and the last 4 weeks for weekly goals.
+- Starts with two example habits with made-up days. Adding your own habit, or **Clear the examples**, removes them.
 
 ### Forge (workout planner)
 - **Plan setup:** pick a goal (build strength and muscle, general fitness, or lose weight), the weekdays you can train, your equipment (gym, dumbbells at home, or none) and minutes per session (30/45/60). Forge builds a repeating week from standard templates: full body A/B for 2–3 strength days, upper/lower for 4, push/pull/legs for 5–6; circuits plus cardio for weight loss; strength, cardio and mobility for general fitness. A new plan starts the day you set it up.
@@ -95,7 +104,7 @@ Browser ──(HTML/CSS/JS)── GitHub Pages (this repo, public)
 ```
 
 ### Look and feel
-The site is called **Odds & Ends**: the home page leads with the tools, and the resume is one section of the site. Each tool has a short name (Forge, Waypoint, TimeSheet, Ledger, Mise) with a plain description next to it.
+The site is called **Odds & Ends**: the home page leads with the tools, and the resume is one section of the site. Each tool has a short name (Streak, Forge, Waypoint, TimeSheet, Ledger, Mise) with a plain description next to it.
 
 Modeled on modern product sites like apple.com: light gray and white (true black in dark mode), near-black text, one blue used only for clickable things, the device's system font (San Francisco on Apple devices, with Inter as the fallback), pill-shaped buttons and borderless rounded cards. Every color is a CSS variable ("token") in `assets/site.css`, defined once for light and once for dark, so pages never hard-code colors.
 
@@ -106,7 +115,7 @@ Modeled on modern product sites like apple.com: light gray and white (true black
 - The resume leaves out phone number, street address and security clearance on purpose. The email address is assembled by script so it isn't in the HTML for scrapers.
 
 ### Sync design (`pages/sync.js`)
-- One table, `public.page_state (user_id, page, data jsonb, updated_at)`, with one row per user per page (`"budget"`, `"meal-plan"`, `"timesheet"`, `"forge"`). The setup SQL is in `supabase/setup.sql`.
+- One table, `public.page_state (user_id, page, data jsonb, updated_at)`, with one row per user per page (`"budget"`, `"meal-plan"`, `"timesheet"`, `"forge"`, `"streak"`). The setup SQL is in `supabase/setup.sql`.
 - Sign-in uses the magic link in an email, or email + password (`signInWithPassword`; the password is set while signed in with `updateUser`). Supabase must allow `https://mhutch14.github.io/pages/**` as a redirect URL.
 - On sign-in, the page loads the saved row. If none exists yet, it uploads what the device already has. After that, every change is saved (debounced, 0.6 seconds) and the page reloads the row whenever you switch back to the tab.
 - If the sign-in library can't load, the page shows a short notice and keeps working locally.
@@ -124,6 +133,9 @@ pages/budget-core.js        Budget logic with no DOM access: parsing, money form
                             totals, import checks, example data. Used by the page and the unit tests.
 pages/meal-plan.html        Mise: weekly meal plan, recipes and grocery checklist (UI)
 pages/meal-plan-core.js     Mise content (week, prep, recipes, grocery list) and grocery logic: progress, copy text
+pages/streak.html           Streak: habit tracker with schedules, streaks and a calendar (UI)
+pages/streak-core.js        Streak logic with no DOM access: schedules, streaks, consistency, due today,
+                            cleaning saved data, example habits. Used by the page and the unit tests.
 pages/forge.html            Forge: weekly plan, log, history, plan setup (UI)
 pages/forge-core.js         Forge logic with no DOM access: exercise library, plan builder, move/swap/missed days,
                             weight suggestions, personal bests, week stats
@@ -210,10 +222,11 @@ npm run test:all
 
 What's covered, by tool (all test data is made up):
 
-| Area | Unit tests (91) | Browser tests (90) |
+| Area | Unit tests (105) | Browser tests (103) |
 |---|---|---|
 | Whole site | | Every page loads with no errors, has the shared nav and footer, and fits a phone in dark mode; every internal link works; the theme switch cycles and is remembered; the home page leads with "Odds & Ends" and the tools. |
 | Resume | | Mark's name as the heading; email, GitHub and LinkedIn shown; no phone, street address or clearance; email not in the HTML source; Copy email; print button; menu, footer and buttons hidden when printing. |
+| Streak | Dates across month and year ends, reading and writing schedules, daily, set-day and weekly streaks (today doesn't break one; a short week does), best streak, consistency since the start date, due today, cleaning saved data, example data. | Example habits, ticking today and reload, fixing a past day, adding a weekly habit, the Quitting column, edit to set weekdays, delete with Keep it, quick add, phone layout, sync upload and loading from another device. |
 | Forge | Plan builder (splits by goal and days, reps by goal, exercises by session length, equipment limits, 7-day plans), plan start date, move, swap, missed days and rolling forward, weight suggestions, personal bests, week stats, log drafts, saved-state loading. | Example plan, plan setup and preview, missed-workout roll-forward, log from plan with history and bests, next week's weight suggestion, move and swap, cardio log, two-tap delete, empty-workout message, reload, phone layout, sync. |
 | Waypoint | Scoring (fee limit, airline-first ranking, poor ratios, rent, Chase 5/24, reasons), airline lookup (including Unconfirmed status), compare filters, data-age warning, checks on every reference, ratio and link in the card data. | Data date and old-data warning, top 3 with reasons, airline-first ranking, fee limit and show all, 5/24 warning, remembered answers, compare by bank, airline lookup, phone layout. |
 | TimeSheet | Hours (lunch, WTL and WTL all week, tenths, breaks, holidays), expected hours capped at 40, clock-out targets (8-hour, even, plan, with a logged break, on a Saturday), PTO accrual (dates, amounts, pending, cap), holiday dates and floating, closing out a week (short week and PTO, full week, floated holiday with and without a PTO cost), archive, planner, pasted import, older saved data. | First-visit setup, week totals and pace, Saturday aiming for 40, clock in and reload, editing days and WTL, WTL all week, new-week close-out with or without PTO and "Not yet", accrual banner, logging a break, clock-out targets, planner, pasted import, backup export/restore, tabs, phone layout, sync. |
