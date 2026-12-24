@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<!--
+  Ballpark (/pages/ballpark.html): MLB projections and a game simulator that runs in the browser.
+  Data: ballpark-data/*.json, written by `python -m sportsim.mlb.website` in github.com/mhutch14/sports-sim.
+  Logic: ballpark-core.js (unit tested against the Python engine). The last team, matchup and tab are kept
+  in this browser only (localStorage); nothing is sent anywhere.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ballpark · Baseball Simulator</title>
+<meta name="description" content="Projected wins for every MLB team, and a simulator that plays any matchup thousands of times.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/site.css?v=5">
+<script src="/assets/theme.js?v=1"></script>
+<style>
+.page{--maxw:1100px;--away:var(--fg);--home:var(--accent)}
+.page-head{margin-bottom:20px}
+.fresh{color:var(--muted);font-size:14px;margin:0 0 20px;max-width:80ch}
+.fresh b{color:var(--fg);font-weight:600}
+.tabs,.seg{display:flex;gap:4px;background:var(--surface);border-radius:980px;padding:4px;width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.tabs{margin-bottom:22px}
+.tabs button,.seg button{border:0;background:transparent;color:var(--muted);padding:9px 17px;border-radius:980px;cursor:pointer;font:inherit;font-size:14px;font-weight:500;white-space:nowrap}
+.tabs button:hover,.seg button:hover{color:var(--fg)}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.seg button{padding:6px 14px;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--bg);color:var(--fg)}
+.box{background:var(--surface);border-radius:var(--radius);padding:22px;margin-bottom:16px;min-width:0}
+.box h2{font-size:19px;margin:0 0 2px}
+.hint{color:var(--muted);font-size:13px;margin:0 0 14px;max-width:75ch}
+.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.two>.box{margin:0}
+.two{margin-bottom:16px}
+@media (max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted);min-width:0}
+select,input[type=number],input[type=date]{font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid transparent;border-radius:10px;padding:8px 10px;min-width:0;width:100%}
+select:focus,input:focus{outline:none;border-color:var(--accent)}
+.link{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.link:hover{color:var(--accent)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:500}
+tr:last-child td{border-bottom:0}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+.dim{color:var(--muted)}
+
+/* standings */
+.st{table-layout:fixed}
+.st th:nth-child(1){width:26%}.st th:nth-child(2){width:9%}.st th:nth-child(3){width:29%}
+.st td:first-child{font-weight:500}
+.st .w{font-weight:600;font-size:17px}
+.st .cut td{border-bottom:2px solid var(--muted)}
+.st .abbr{display:none}
+.rng{position:relative;height:20px;margin-inline:14px 10px}
+.rng::before{content:"";position:absolute;inset:9.5px 0 auto;height:1px;background:var(--line)}
+.rng i{position:absolute;top:7px;height:6px;border-radius:3px;background:var(--accent);opacity:.3}
+.rng b{position:absolute;top:5px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--surface)}
+.axis{display:flex;justify-content:space-between;margin-inline:14px 10px}
+@media (max-width:700px){
+  .box{padding:18px 16px}
+  .st th:nth-child(1){width:19%}.st th:nth-child(2){width:15%}.st th:nth-child(3){width:26%}
+  .st .full{display:none}.st .abbr{display:inline}.st th,.st td{padding-inline:4px}.st{font-size:13px}
+  .rng,.axis{margin-inline:6px}
+  .scroll th,.scroll td{padding-inline:4px;font-size:13px}
+  .scroll th{font-size:12px}
+  .play td:first-child{max-width:128px;overflow:hidden;text-overflow:ellipsis}
+}
+
+/* one season */
+.champ{font-size:clamp(28px,5vw,40px);font-weight:600;letter-spacing:-.025em;line-height:1.1;margin:2px 0 14px}
+.rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 24px;margin-bottom:18px;font-size:14px}
+.rounds h3,.mini h3{font-size:13px;font-weight:500;color:var(--muted);margin:0 0 4px}
+.rounds div{padding:3px 0}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px 24px;font-size:14px}
+.mini p{display:flex;justify-content:space-between;margin:0;padding:3px 0;font-variant-numeric:tabular-nums}
+
+/* team page */
+.pick{max-width:360px;flex:1 1 260px}
+.pick select,.day input{background:var(--surface)}
+.stack{display:grid;gap:16px;min-width:0}
+.stack>.box{margin:0}
+.next{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 40px}
+.next p{display:grid;grid-template-columns:56px minmax(0,1fr) 44px auto;gap:10px;align-items:center;margin:0;padding:8px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.next .link{color:var(--accent)}
+.hero-team{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:20px 48px;align-items:end}
+@media (max-width:700px){.hero-team{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:clamp(64px,11vw,104px);font-weight:600;letter-spacing:-.045em;line-height:.95}
+.big+span{display:block;color:var(--muted);font-size:15px;margin-top:8px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media (max-width:480px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tiles span{display:block;font-size:13px;color:var(--muted)}
+.tiles b{font-size:28px;font-weight:600;letter-spacing:-.025em}
+.cols{display:flex;align-items:flex-end;gap:2px;height:150px;border-bottom:1px solid var(--line);position:relative}
+.cols>span{flex:1 1 0;height:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px;min-width:0;outline-offset:-2px}
+.cols i{display:block;width:100%;max-width:24px;border-radius:4px 4px 0 0;background:var(--accent);min-height:0}
+.cols .off i{opacity:.28}
+.cols.pair i{max-width:14px;background:var(--home)}
+.cols.pair i:first-child{background:var(--away)}
+.cols>span:hover i,.cols>span:focus-visible i{filter:brightness(1.2)}
+.ticks{display:flex;gap:2px;font-size:12px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+.ticks span{flex:1 1 0;text-align:center;min-width:0;overflow:visible;white-space:nowrap;display:flex;justify-content:center}
+.tip{position:fixed;z-index:9;pointer-events:none;background:var(--fg);color:var(--bg);font-size:13px;padding:6px 10px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-100%)}
+.ou{display:flex;gap:14px 22px;align-items:end;flex-wrap:wrap;margin-top:18px}
+.ou label{width:110px}
+.ou div{font-size:13px;color:var(--muted)}
+.ou b{display:block;font-size:24px;font-weight:600;color:var(--fg);letter-spacing:-.02em;line-height:1.25}
+.rank{display:grid;grid-template-columns:84px minmax(0,1fr) 72px;gap:12px;align-items:center;padding:8px 0;font-size:14px}
+.rank div{height:8px;border-radius:4px;background:var(--bg)}
+.rank i{display:block;height:8px;border-radius:4px;background:var(--accent)}
+.rank span:last-child{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* matchup */
+.setup{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:start}
+.setup>button{margin-top:26px}
+.setup .side{display:grid;gap:12px}
+@media (max-width:640px){.setup{grid-template-columns:minmax(0,1fr)}.setup>button{margin:0;justify-self:center}}
+.cond{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line);align-items:end}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--fg);padding:9px 0}
+.check input{width:18px;height:18px;margin:0}
+details summary{cursor:pointer;font-size:14px;color:var(--accent);padding:6px 0}
+.spots{display:grid;gap:6px;margin-top:6px}
+.spots label{display:grid;grid-template-columns:18px minmax(0,1fr) 28px;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.spots select{padding:6px 8px}
+.versus{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+.versus>div:last-child{text-align:right}
+.versus span{display:block;font-size:15px;color:var(--muted)}
+.versus b{font-size:clamp(44px,9vw,72px);font-weight:600;letter-spacing:-.04em;line-height:1}
+.split{display:flex;gap:2px;height:12px}
+.split i{border-radius:6px 2px 2px 6px;background:var(--away)}
+.split i+i{border-radius:2px 6px 6px 2px;background:var(--home)}
+.key{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-bottom:10px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--home)}
+.key span:first-child i{background:var(--away)}
+.facts{display:grid;gap:0;margin:0}
+.facts div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.facts div:last-child{border:0}
+.facts dt{color:var(--muted)}.facts dd{margin:0;font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+.score{display:flex;gap:10px 28px;flex-wrap:wrap;font-size:clamp(24px,4vw,32px);font-weight:600;letter-spacing:-.02em;margin:2px 0 12px}
+.score .lost{color:var(--muted)}
+.line td,.line th{text-align:center;padding-inline:7px}
+.line td:first-child{text-align:left;font-weight:500;padding-left:0}
+.line .t{font-weight:600}
+.play{margin-top:20px;gap:20px 44px}
+.pbp{list-style:none;margin:8px 0 0;padding:0;font-size:14px;max-height:460px;overflow-y:auto}
+.pbp li{padding:6px 0;display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line)}
+.pbp .inn{font-weight:600;padding-top:16px}
+.pbp .runs{font-weight:600}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+
+/* games */
+.day{display:flex;gap:8px;align-items:center}
+.day input{width:auto}
+.game{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.game:last-child{border:0}
+.game p{display:grid;grid-template-columns:minmax(0,1fr) 44px 24px;gap:8px;margin:0;padding:2px 0;font-variant-numeric:tabular-nums}
+.game p span+span{text-align:right}
+.game .fav{font-weight:600}
+.game small{color:var(--muted)}
+.note{color:var(--muted);font-size:14px;max-width:75ch}
+.note li{margin:6px 0}
+</style>
+</head>
+<body>
+<nav class="site-nav" style="--maxw:1100px" aria-label="Site">
+  <a class="brand" href="/">Odds &amp; Ends</a>
+  <div class="links"><a href="/">Home</a><a href="/pages/" aria-current="page">Tools</a><a href="/resume/">Resume</a></div>
+</nav>
+
+<main class="page">
+  <header class="page-head">
+    <div class="eyebrow">Baseball simulator</div>
+    <h1>Ballpark</h1>
+    <p class="sub">Projected wins for every MLB team, and a simulator that plays any matchup thousands of times.</p>
+  </header>
+  <p class="fresh" id="fresh" role="status">Loading the projections…</p>
+
+  <div id="app" hidden>
+    <div class="tabs" role="tablist" aria-label="Ballpark sections">
+      <button role="tab" id="t-standings" aria-controls="p-standings" aria-selected="true">Standings</button>
+      <button role="tab" id="t-team" aria-controls="p-team" aria-selected="false">Teams</button>
+      <button role="tab" id="t-matchup" aria-controls="p-matchup" aria-selected="false">Matchup</button>
+      <button role="tab" id="t-games" aria-controls="p-games" aria-selected="false">Games</button>
+      <button role="tab" id="t-record" aria-controls="p-record" aria-selected="false">Track record</button>
+    </div>
+
+    <!-- ===== Standings ===== -->
+    <section id="p-standings" role="tabpanel" aria-labelledby="t-standings">
+      <div class="bar">
+        <div class="seg" id="group" role="group" aria-label="Group teams by">
+          <button data-g="division" aria-pressed="true">Division</button><button data-g="league" aria-pressed="false">League</button><button data-g="all" aria-pressed="false">All 30</button>
+        </div>
+        <button class="btn primary" id="playSeason">Play out one season</button>
+      </div>
+      <div class="box" id="oneSeason" aria-live="polite" hidden></div>
+      <div id="tables"></div>
+      <p class="hint" id="standHint"></p>
+    </section>
+
+    <!-- ===== Team ===== -->
+    <section id="p-team" role="tabpanel" aria-labelledby="t-team" hidden>
+      <div class="bar"><label class="f pick">Team<select id="teamSel"></select></label></div>
+      <div id="teamOut"></div>
+    </section>
+
+    <!-- ===== Matchup ===== -->
+    <section id="p-matchup" role="tabpanel" aria-labelledby="t-matchup" hidden>
+      <div class="box">
+        <div class="setup">
+          <div class="side" id="side0"></div>
+          <button class="btn" id="swap" aria-label="Swap home and away">Swap</button>
+          <div class="side" id="side1"></div>
+        </div>
+        <div class="cond">
+          <label class="f">Ballpark<select id="venue"></select></label>
+          <label class="f">Temperature (°F)<input type="number" id="temp" min="20" max="115" inputmode="numeric" placeholder="Usual"></label>
+          <label class="f">Wind (mph)<input type="number" id="wind" min="0" max="40" inputmode="numeric" placeholder="Usual"></label>
+          <label class="f">Wind direction<select id="windTo"></select></label>
+          <label class="check"><input type="checkbox" id="neutral">No home advantage</label>
+        </div>
+      </div>
+      <div id="matchOut" aria-live="polite"></div>
+      <div class="box" id="oneGame" hidden></div>
+    </section>
+
+    <!-- ===== Games ===== -->
+    <section id="p-games" role="tabpanel" aria-labelledby="t-games" hidden>
+      <div class="bar"><div class="day"><button class="btn" id="prevDay" aria-label="Previous day">&larr;</button><input type="date" id="day" aria-label="Date"><button class="btn" id="nextDay" aria-label="Next day">&rarr;</button></div></div>
+      <div class="box" id="dayOut"></div>
+    </section>
+
+    <!-- ===== Track record ===== -->
+    <section id="p-record" role="tabpanel" aria-labelledby="t-record" hidden>
+      <div class="box" id="live"></div>
+      <div class="box">
+        <h2>Past seasons, tested fairly</h2>
+        <p class="hint">Every game was predicted using only what was known before it. For 2021 to 2024, each season was scored by a model tuned on the other three.</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Winners picked</th><th>2021–24</th><th>2025–26</th></tr></thead>
+          <tbody>
+            <tr><td><b>Ballpark</b></td><td><b>58.5%</b></td><td><b>55.9%</b></td></tr>
+            <tr><td>Team ratings from results alone (Elo)</td><td>57.2%</td><td>56.3%</td></tr>
+            <tr><td>Always the home team</td><td>52.9%</td><td>53.6%</td></tr>
+            <tr><td class="dim">Games</td><td class="dim">9,718</td><td class="dim">4,859</td></tr>
+          </tbody></table></div>
+        <p class="note">Picking winners is a rough yardstick, because most games are close to a coin flip. Judged on how good the percentages are (log loss, lower is better), Ballpark beat Elo in both periods: 0.6741 to 0.6778, and 0.6792 to 0.6817.</p>
+      </div>
+      <div class="box">
+        <h2>Projected wins</h2>
+        <p class="hint">Typical miss in a team's final win total, projected on April 1.</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Seasons</th><th>Typical miss</th><th>Inside the range</th></tr></thead>
+          <tbody><tr><td>2021–24</td><td>10.3 wins</td><td>73%</td></tr><tr><td>2025–26</td><td>8.3 wins</td><td>83%</td></tr></tbody></table></div>
+        <p class="note">The range is meant to catch 80% of teams. In December, before trades and signings are done, expect bigger misses.</p>
+      </div>
+      <div class="box">
+        <h2>How it works</h2>
+        <ul class="note">
+          <li>Each player gets a projection from the last three seasons, adjusted for age and ballpark, and for pitchers how hard and how well they throw.</li>
+          <li>The simulator plays each game one batter at a time, with the starter, the bullpen, fielding, base-running, the park and the weather.</li>
+          <li>The final odds average the simulator with Elo, a rating built from game results alone. The two together do better than either one.</li>
+          <li>Not included: pinch hitters, injuries during a season and moves that haven't happened yet. Title odds have never been tested, because there are too few champions to check.</li>
+        </ul>
+        <p class="note">This is a hobby project for fun, not betting advice. It is not affiliated with Major League Baseball. Rosters and schedules come from MLB; the projections are the simulator's own. <a href="https://github.com/mhutch14/sports-sim">See the code</a>.</p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-foot" style="--maxw:1100px"><span>Odds &amp; Ends · Mark Hutchinson</span><span><a href="/">Home</a> · <a href="/pages/">Tools</a></span></footer>
+<div class="tip" id="tip" hidden></div>
+
+<script src="ballpark-core.js?v=1"></script>
+<script>
+'use strict';
+const B = window.BallparkCore;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pct = p => p > 0 && p < .005 ? '<1%' : p < 1 && p > .995 ? '>99%' : Math.round(p * 100) + '%';
+const pct1 = p => (p * 100).toFixed(1) + '%';
+const avg = x => x.toFixed(3).replace(/^0/, '');
+const date = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const key = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const nice = (s, o = { month: 'short', day: 'numeric' }) => date(s).toLocaleDateString('en-US', o);
+const nick = id => B.NAMES[id][1], full = id => B.NAMES[id].join(' ').trim();
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('ballpark.' + k)); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem('ballpark.' + k, JSON.stringify(v)); } catch (_) { } } };
+const SIMS = 20000;
+let M, S, LOG, RANK, byId;
+
+/* ---------- start ---------- */
+const file = n => fetch('ballpark-data/' + n + '.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.json(); });
+Promise.all(['model', 'season', 'log'].map(file)).then(([m, s, l]) => {
+  M = B.load(m); S = s; LOG = l; RANK = B.ranks(M); byId = Object.fromEntries(S.teams.map(t => [t.id, t]));
+  const made = new Date(S.updated).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const played = S.games.some(g => g.length > 5), old = !played ? '' : (Date.now() - new Date(S.updated)) / 864e5 > 3 ? ' <b>These numbers are more than three days old.</b>' : '';
+  $('#fresh').innerHTML = played ? `The ${S.season} season, with results through the morning of <b>${nice(S.date)}</b>. Updated ${made}.${old}`
+    : `An early look at ${S.season}, using rosters as of <b>${made}</b>. Unsigned free agents aren't on any team yet, and injuries aren't known. Opening Day is ${nice(S.games[0][1], { month: 'long', day: 'numeric' })}.`;
+  $('#app').hidden = false;
+  startStandings(); startTeam(); startMatchup(); startGames(); renderRecord();
+  route();
+}).catch(e => { console.error(e); $('#fresh').innerHTML = "<b>The projections didn't load.</b> Check your connection and reload the page."; });
+
+/* ---------- tabs, and links such as #team-nyy ---------- */
+const TABS = ['standings', 'team', 'matchup', 'games', 'record'];
+function show(tab) {
+  TABS.forEach(t => { $('#t-' + t).setAttribute('aria-selected', t === tab); $('#p-' + t).hidden = t !== tab; });
+  if (tab === 'matchup' && !ran) runMatch();
+}
+function go(hash) { if (location.hash !== '#' + hash) location.hash = hash; route(); }
+function route() {
+  const [tab, abbr] = location.hash.slice(1).split('-');
+  if (tab === 'team' && abbr) { const t = M.teams.find(t => t.abbr.toLowerCase() === abbr); if (t) renderTeam(t.id); }
+  show(TABS.includes(tab) ? tab : 'standings');
+}
+TABS.forEach(t => $('#t-' + t).addEventListener('click', () => go(t === 'team' ? teamHash($('#teamSel').value) : t)));
+addEventListener('hashchange', () => M && route());
+const teamHash = id => 'team-' + M.team[id].abbr.toLowerCase();
+document.addEventListener('click', e => { const b = e.target.closest('[data-team]'); if (b) { go(teamHash(b.dataset.team)); scrollTo({ top: 0 }); } });
+const teamLink = id => `<button class="link" data-team="${id}"><span class="full">${esc(full(id))}</span><span class="abbr">${esc(M.team[id].abbr)}</span></button>`;
+const teamOptions = sel => [...new Set(M.teams.map(t => t.division))].map(d => `<optgroup label="${d}">${M.teams.filter(t => t.division === d)
+  .map(t => `<option value="${t.id}"${t.id === sel ? ' selected' : ''}>${esc(full(t.id))}</option>`).join('')}</optgroup>`).join('');
+
+/* ---------- tooltips on chart columns ---------- */
+const tip = $('#tip');
+function showTip(e) {
+  const c = e.target.closest?.('[data-tip]'); if (!c) { tip.hidden = true; return; }
+  const r = c.getBoundingClientRect(); tip.textContent = c.dataset.tip; tip.hidden = false;
+  const w = tip.offsetWidth / 2 + 6;
+  tip.style.left = Math.max(w, Math.min(innerWidth - w, r.left + r.width / 2)) + 'px'; tip.style.top = r.top + 'px';
+}
+['pointerover', 'focusin'].forEach(n => document.addEventListener(n, showTip));
+addEventListener('scroll', () => { tip.hidden = true; }, { passive: true });
+
+/* ---------- standings ---------- */
+const LO = 50, HI = 115, at = w => Math.max(0, Math.min(100, (w - LO) / (HI - LO) * 100));
+function startStandings() {
+  $('#standHint').textContent = `Wins are the average of ${S.sims.toLocaleString('en-US')} simulated seasons. The shaded range is where 8 in 10 of them land. Pick a team to see more.`;
+  $('#group').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { store.set('group', b.dataset.g); renderStandings(); } });
+  $('#playSeason').addEventListener('click', renderOneSeason);
+  renderStandings();
+}
+function renderStandings() {
+  const g = store.get('group') || 'division';
+  $$('#group button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === g));
+  const of = { division: t => M.team[t.id].division, league: t => M.team[t.id].division.startsWith('AL') ? 'American League' : 'National League', all: () => 'All teams' }[g];
+  const started = S.teams.some(t => t.w + t.l > 0);
+  $('#tables').innerHTML = [...new Set(S.teams.map(of))].map(name => {
+    const list = S.teams.filter(t => of(t) === name).sort((a, b) => b.wins - a.wins);
+    let cut = -1;
+    if (g === 'league') {                      // the six who would get in if every team hit its average
+      const firsts = [...new Set(list.map(t => M.team[t.id].division))].map(d => list.find(t => M.team[t.id].division === d));
+      const inn = [...firsts, ...list.filter(t => !firsts.includes(t)).slice(0, 3)];
+      list.sort((a, b) => inn.includes(b) - inn.includes(a) || b.wins - a.wins); cut = 5;
+    }
+    return `<div class="box"><h2>${name}</h2>${g === 'league' ? '<p class="hint">Teams above the line would make the playoffs: three division winners and three wild cards.</p>' : ''}<table class="st">
+      <thead><tr><th>Team</th><th>Wins</th><th><div class="axis"><span>${LO}</span><span>${HI}</span></div></th><th><span class="full">Division</span><span class="abbr">Div.</span></th><th>Playoffs</th><th>Title</th></tr></thead>
+      <tbody>${list.map((t, i) => `<tr${i === cut ? ' class="cut"' : ''}><td>${teamLink(t.id)}${started ? ` <span class="dim">${t.w}-${t.l}</span>` : ''}</td><td class="w">${Math.round(t.wins)}</td>
+        <td><div class="rng" tabindex="0" role="img" aria-label="Likely range ${t.low} to ${t.high} wins" data-tip="${t.low} to ${t.high} wins"><i style="left:${at(t.low)}%;width:${at(t.high) - at(t.low)}%"></i><b style="left:${at(t.wins)}%"></b></div></td>
+        <td>${pct(t.division)}</td><td>${pct(t.playoffs)}</td><td>${pct(t.title)}</td></tr>`).join('')}</tbody></table></div>`;
+  }).join('');
+}
+const newSeed = () => Math.floor(Math.random() * 2 ** 31);
+function renderOneSeason() {
+  const r = B.playSeason(S, newSeed()), by = Object.fromEntries(r.teams.map(t => [t.id, t])), names = ['World Series', 'Championship Series', 'Division Series', 'Wild Card Series'];
+  const out = $('#oneSeason'); out.hidden = false;
+  out.innerHTML = `<h2>One possible ${S.season}</h2><p class="champ">The ${esc(nick(r.champion))} win it all</p>
+    <div class="rounds">${names.map(n => `<div><h3>${n}</h3>${r.rounds.filter(x => x.name === n).map(x => {
+      const lost = x.winner === x.high ? x.low : x.high; return `<div><b>${esc(nick(x.winner))}</b> beat ${esc(nick(lost))}, ${x.games.join('-')}</div>`; }).join('')}</div>`).join('')}</div>
+    <div class="mini">${[...new Set(M.teams.map(t => t.division))].map(d => `<div><h3>${d}</h3>${M.teams.filter(t => t.division === d).map(t => by[t.id])
+      .sort((a, b) => b.w - a.w || r.divisionWinners.includes(b.id) - r.divisionWinners.includes(a.id)).map(t => `<p><span>${r.playoffs.includes(t.id) ? `<b>${esc(nick(t.id))}</b>` : esc(nick(t.id))}</span><span>${t.w}-${t.l}</span></p>`).join('')}</div>`).join('')}</div>
+    <p class="hint" style="margin:14px 0 0">Playoff teams in bold. This is one roll of the dice, not a forecast.</p>`;
+  $('#playSeason').textContent = 'Play another season';
+}
+
+/* ---------- team ---------- */
+let team;
+function startTeam() {
+  $('#teamSel').innerHTML = teamOptions();
+  $('#teamSel').addEventListener('change', e => go(teamHash(e.target.value)));
+  renderTeam(byId[store.get('team')] ? store.get('team') : [...S.teams].sort((a, b) => b.wins - a.wins)[0].id);
+}
+const versus = (id, g) => { const home = g[3] === id, p = B.gameChance(S, g[3], g[4]); return { home, other: home ? g[4] : g[3], p: home ? p : 1 - p }; };
+function renderTeam(id) {
+  team = id; store.set('team', id); $('#teamSel').value = id;
+  const t = byId[id], m = M.team[id], P = i => M.players[i], n = t.count.reduce((a, b) => a + b), pos = B.positions(M, m.lineup);
+  const from = Math.max(t.from, Math.round(t.wins) - 24), to = Math.min(t.from + t.count.length - 1, Math.round(t.wins) + 24), wins = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const most = Math.max(...t.count), left = S.games.filter(g => g.length <= 5 && (g[3] === id || g[4] === id));
+  const place = [...S.teams].filter(x => M.team[x.id].division === m.division).sort((a, b) => b.wins - a.wins).findIndex(x => x.id === id);
+  const line = store.get('line.' + id) ?? Math.floor(t.wins) + .5;
+  $('#teamOut').innerHTML = `
+    <div class="box hero-team"><div><h2>${esc(full(id))}</h2><p class="hint">Projected ${['1st', '2nd', '3rd', '4th', '5th'][place]} in the ${m.division}${t.w + t.l ? `, now ${t.w}-${t.l}` : ''}</p>
+      <div class="big" id="teamWins">${Math.round(t.wins)}</div><span>projected wins, likely ${t.low} to ${t.high}</span></div>
+      <div class="tiles"><div><span>Win division</span><b>${pct(t.division)}</b></div><div><span>Make playoffs</span><b>${pct(t.playoffs)}</b></div><div><span>Win pennant</span><b>${pct(t.pennant)}</b></div><div><span>Win title</span><b>${pct(t.title)}</b></div></div></div>
+    <div class="two">
+      <div class="stack"><div class="box"><h2>How many wins?</h2><p class="hint">Share of simulated seasons ending on each total. Darker columns are above your number.</p>
+        <div class="cols" id="winCols">${wins.map(w => { const c = t.count[w - t.from] || 0; return `<span data-w="${w}" data-tip="${w} wins: ${pct1(c / n)}"><i style="height:${c / most * 100}%"></i></span>`; }).join('')}</div>
+        <div class="ticks">${wins.map(w => `<span>${w % 10 ? '' : w}</span>`).join('')}</div>
+        <div class="ou"><label class="f">Your number<input type="number" id="winLine" step="0.5" min="30" max="130" value="${line}" inputmode="decimal"></label><div>Over<b id="over"></b></div><div>Under<b id="under"></b></div><div id="pushWrap">Exactly<b id="push"></b></div></div></div>
+        <div class="box"><h2>Likely lineup</h2><p class="hint">Projected ${S.season} numbers in an average park. HR is per 600 trips to the plate.</p>${hitters(m.lineup, pos)}<details><summary>Bench and depth</summary>${hitters(m.bench)}</details></div></div>
+      <div class="stack"><div class="box"><h2>Strengths</h2><p class="hint">Rank among the 30 teams, from player projections.</p>
+        ${[['lineup', 'Lineup'], ['rotation', 'Rotation'], ['bullpen', 'Bullpen'], ['defense', 'Defense']].map(([k, l]) => { const r = RANK[id][k].rank; return `<div class="rank"><span>${l}</span><div><i style="width:${(31 - r) / 30 * 100}%"></i></div><span>${r} of 30</span></div>`; }).join('')}</div>
+        <div class="box"><h2>Pitching</h2><p class="hint">OPS is on-base plus slugging allowed. Lower is better.</p>${pitchers('Starters', m.starters)}${pitchers('Bullpen, best first', m.pen)}</div></div>
+    </div>
+    <div class="box"><h2>${left.length ? 'Next games' : 'Season over'}</h2><p class="hint">Win chance on an average day, whoever pitches.</p>
+      <div class="next">${left.slice(0, 9).map(g => { const v = versus(id, g); return `<p><span class="dim">${nice(g[1])}</span><span>${v.home ? 'vs' : 'at'} ${esc(nick(v.other))}</span><b>${pct(v.p)}</b><button class="link" data-game="${g[0]}" aria-label="Simulate ${esc(nick(g[4]))} at ${esc(nick(g[3]))}, ${nice(g[1])}">Simulate</button></p>`; }).join('')}</div></div>`;
+  $('#winLine').addEventListener('input', overUnder); overUnder();
+}
+function hitters(list, pos) {
+  return `<div class="scroll"><table><thead><tr><th>Player</th>${pos ? '<th>Pos</th>' : ''}<th>AVG</th><th>OBP</th><th>SLG</th><th>HR</th></tr></thead><tbody>${list.map((i, n) => { const p = M.players[i], s = B.slash(p.bat);
+    return `<tr><td>${esc(p.n)}</td>${pos ? `<td>${B.POS[pos[n]]}</td>` : ''}<td>${avg(s.avg)}</td><td>${avg(s.obp)}</td><td>${avg(s.slg)}</td><td>${Math.round(s.hr600)}</td></tr>`; }).join('')}</tbody></table></div>`;
+}
+function pitchers(name, list) {
+  return `<div class="scroll"><table><thead><tr><th>${name}</th><th>Throws</th><th>K%</th><th>BB%</th><th>OPS</th></tr></thead><tbody>${list.map(i => { const p = M.players[i], s = B.slash(p.pit);
+    return `<tr><td>${esc(p.n)}</td><td>${p.t}</td><td>${pct(s.k)}</td><td>${pct(s.bb)}</td><td>${avg(s.ops)}</td></tr>`; }).join('')}</tbody></table></div>`;
+}
+function overUnder() {
+  const w = parseFloat($('#winLine').value); if (!Number.isFinite(w)) return;
+  const r = B.overUnder(byId[team], w); store.set('line.' + team, w);
+  $('#over').textContent = pct(r.over); $('#under').textContent = pct(r.under); $('#push').textContent = pct(r.push); $('#pushWrap').hidden = w % 1 !== 0;
+  $$('#winCols > span').forEach(c => c.classList.toggle('off', Number(c.dataset.w) <= w));
+}
+
+/* ---------- matchup ---------- */
+let match, prepared, result, ran = false, timer;
+const newSide = id => ({ team: id, starter: M.team[id].starters[0], lineup: [...M.team[id].lineup] });
+const validSide = s => s && M.team[s.team] && M.players[s.starter]?.pit && s.lineup?.length === 9 && new Set(s.lineup).size === 9 && s.lineup.every(i => M.players[i]?.bat && [...M.team[s.team].lineup, ...M.team[s.team].bench].includes(i))
+  && [...M.team[s.team].starters, ...M.team[s.team].arms, ...M.team[s.team].pen].includes(s.starter);
+function startMatchup() {
+  const old = store.get('match'), g = S.games.find(g => g.length <= 5) || S.games[0];
+  match = old && old.sides?.every(validSide) && M.parks[old.venue] ? old : { sides: [newSide(g[4]), newSide(g[3])], venue: M.parks[g[2]] ? g[2] : M.team[g[3]].venue };
+  $('#venue').innerHTML = Object.entries(M.parks).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([v, p]) => `<option value="${v}">${esc(p.name)}</option>`).join('');
+  const dirs = { 'Out To CF': 'Out to center', 'Out To LF': 'Out to left', 'Out To RF': 'Out to right', 'In From CF': 'In from center', 'In From LF': 'In from left', 'In From RF': 'In from right' };
+  $('#windTo').innerHTML = '<option value="">Across or calm</option>' + Object.entries(dirs).map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  $('#venue').addEventListener('change', e => { match.venue = Number(e.target.value); changed(); });
+  $('#temp').addEventListener('input', e => { match.temp = e.target.value === '' ? null : Number(e.target.value); changed(); });
+  $('#wind').addEventListener('input', e => { match.wind = e.target.value === '' ? null : Number(e.target.value); changed(); });
+  $('#windTo').addEventListener('change', e => { match.windTo = e.target.value; changed(); });
+  $('#neutral').addEventListener('change', e => { match.neutral = e.target.checked; changed(); });
+  $('#swap').addEventListener('click', () => { match.sides.reverse(); match.venue = M.team[match.sides[1].team].venue; renderSetup(); changed(); });
+  [0, 1].forEach(s => $('#side' + s).addEventListener('change', e => {
+    const side = match.sides[s], el = e.target;
+    if (el.dataset.k === 'team') { match.sides[s] = newSide(Number(el.value)); if (s) match.venue = M.team[el.value].venue; }
+    else if (el.dataset.k === 'starter') side.starter = Number(el.value);
+    else { const i = Number(el.dataset.spot), id = Number(el.value), j = side.lineup.indexOf(id); if (j >= 0) side.lineup[j] = side.lineup[i]; side.lineup[i] = id; }
+    const open = $('#side' + s + ' details').open; renderSetup(); $('#side' + s + ' details').open = open; changed();
+  }));
+  renderSetup();
+}
+function renderSetup() {
+  [0, 1].forEach(s => {
+    const side = match.sides[s], t = M.team[side.team], name = i => esc(M.players[i].n), pos = B.positions(M, side.lineup);
+    const opt = (list, sel) => list.map(i => `<option value="${i}"${i === sel ? ' selected' : ''}>${name(i)}</option>`).join('');
+    const others = [...new Set([...t.arms, ...t.pen])].filter(i => !t.starters.includes(i) && M.players[i].pit);
+    $('#side' + s).innerHTML = `<label class="f">${s ? 'Home' : 'Away'} team<select data-k="team" id="team${s}">${teamOptions(side.team)}</select></label>
+      <label class="f">Starting pitcher<select data-k="starter" id="starter${s}"><optgroup label="Likely starters">${opt(t.starters, side.starter)}</optgroup><optgroup label="Other pitchers">${opt(others, side.starter)}</optgroup></select></label>
+      <details><summary>Edit lineup</summary><div class="spots">${side.lineup.map((id, i) => `<label><span>${i + 1}</span><select data-spot="${i}" aria-label="${s ? 'Home' : 'Away'} batter ${i + 1}">${opt([...t.lineup, ...t.bench], id)}</select><span>${B.POS[pos[i]]}</span></label>`).join('')}</div></details>`;
+  });
+  $('#venue').value = match.venue; $('#temp').value = match.temp ?? ''; $('#wind').value = match.wind ?? ''; $('#windTo').value = match.windTo || ''; $('#neutral').checked = !!match.neutral;
+}
+function openMatch(away, home, venue) {
+  match = { sides: [newSide(away), newSide(home)], venue: M.parks[venue] ? venue : M.team[home].venue };
+  renderSetup(); ran = false; $('#oneGame').hidden = true; go('matchup'); scrollTo({ top: 0 });
+}
+function changed() { store.set('match', match); $('#oneGame').hidden = true; clearTimeout(timer); timer = setTimeout(runMatch, 120); }
+function game() {
+  const [away, home] = match.sides, park = M.parks[match.venue], air = match.temp != null || match.wind != null || match.windTo;
+  // Weather left empty means the park's usual; wind across the field neither helps nor hurts
+  return { away, home, venue: match.venue, neutral: match.neutral, ...(air && park.temp != null ? { temp: match.temp ?? park.temp, ...(match.wind != null || match.windTo ? { wind: match.wind ?? 10, windTo: match.windTo } : { wind: park.out, windTo: 'Out To CF' }) } : {}) };
+}
+function runMatch() {
+  ran = true;
+  const [away, home] = match.sides.map(s => s.team);
+  prepared = B.prepare(M, game()); result = B.simulate(M, prepared, SIMS, 7);
+  const elo = B.eloChance(M, home, away, match.neutral), p = B.blend(M, result.pHome, elo), pShown = Math.round(p * 100), r = result;
+  const cap = 11, runs = r.runs.map(x => [...x.slice(0, cap), x.slice(cap).reduce((a, b) => a + b)]), most = Math.max(...runs.flat());
+  const best = home === away ? null : [3, 5, 7].map(n => { const at = { 3: [1, 1, 1], 5: [1, 1, 0, 0, 1], 7: [1, 1, 0, 0, 0, 1, 1] }[n], h = B.gameChance(S, home, away), a = 1 - B.gameChance(S, away, home); return [n, B.seriesChance(at.map(x => x ? h : a))]; });
+  const total = store.get('total') ?? 8.5, A = esc(nick(away)), H = esc(nick(home)), fav = p >= .5 ? H : A;
+  $('#matchOut').innerHTML = `
+    <div class="box"><div class="versus"><div><span>${A}</span><b id="pAway">${100 - pShown}%</b></div><div><span>${H}</span><b id="pHome">${pShown}%</b></div></div>
+      <div class="split" role="img" aria-label="${A} ${100 - pShown}%, ${H} ${pShown}%"><i style="width:${100 - p * 100}%"></i><i style="width:${p * 100}%"></i></div>
+      <p class="hint" style="margin:12px 0 0">Chance of winning, from ${SIMS.toLocaleString('en-US')} simulated games and each team's Elo rating. For the ${H}: simulator ${pct(r.pHome)}, Elo ${pct(elo)}.</p>
+      <div class="acts"><button class="btn primary" id="playGame">Play one game</button></div></div>
+    <div class="two">
+      <div class="box"><h2>Runs scored</h2><p class="hint">Average ${r.mean[0].toFixed(1)} for the ${A} and ${r.mean[1].toFixed(1)} for the ${H}.</p>
+        <div class="key"><span><i></i>${A}</span><span><i></i>${H}</span></div>
+        <div class="cols pair">${runs[0].map((_, i) => `<span tabindex="0" data-tip="${i === cap ? cap + ' or more' : i} runs: ${A} ${pct(runs[0][i])}, ${H} ${pct(runs[1][i])}"><i style="height:${runs[0][i] / most * 100}%"></i><i style="height:${runs[1][i] / most * 100}%"></i></span>`).join('')}</div>
+        <div class="ticks">${runs[0].map((_, i) => `<span>${i === cap ? cap + '+' : i}</span>`).join('')}</div>
+        <div class="ou"><label class="f">Total runs<input type="number" id="totalLine" step="0.5" min="0" max="40" value="${total}" inputmode="decimal"></label><div>Over<b id="tOver"></b></div><div>Under<b id="tUnder"></b></div><div id="tPushWrap">Exactly<b id="tPush"></b></div></div></div>
+      <div class="box"><h2>What to expect</h2><p class="hint">From the simulated games.</p>
+        <dl class="facts"><div><dt>Likeliest scores</dt><dd>${r.list.slice(0, 3).map(x => `${x.away > x.home ? A : H} ${Math.max(x.away, x.home)}-${Math.min(x.away, x.home)}`).join('<br>')}</dd></div>
+          <div><dt>${fav} win by 2 or more</dt><dd>${pct(r.by(p >= .5 ? 1 : 0, 2))}</dd></div>
+          <div><dt>Extra innings</dt><dd>${pct(r.extra)}</dd></div>
+          <div><dt>Shutout</dt><dd>${pct(r.list.filter(x => !x.away || !x.home).reduce((t, x) => t + x.p, 0))}</dd></div>
+          ${best ? best.map(([n, q]) => `<div><dt>Best of ${n}, any starters</dt><dd>${q >= .5 ? H : A} ${pct(Math.max(q, 1 - q))}</dd></div>`).join('') : ''}</dl></div>
+    </div>`;
+  $('#totalLine').addEventListener('input', totals); totals();
+  $('#playGame').addEventListener('click', () => { renderGame(); $('#oneGame').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
+}
+function totals() {
+  const n = parseFloat($('#totalLine').value); if (!Number.isFinite(n)) return;
+  store.set('total', n);
+  let over = 0, push = 0; result.total.forEach((p, i) => { if (i > n) over += p; else if (i === n) push += p; });
+  $('#tOver').textContent = pct(over); $('#tUnder').textContent = pct(1 - over - push); $('#tPush').textContent = pct(push); $('#tPushWrap').hidden = n % 1 !== 0;
+}
+const WORDS = ['strikes out', 'walks', 'is hit by a pitch', 'singles', 'doubles', 'triples', 'homers', 'is out'];
+function renderGame() {
+  const g = B.playOne(M, prepared, newSeed()), T = match.sides.map(s => s.team), name = (s, i) => esc(M.players[match.sides[s].lineup[i]].n), out = $('#oneGame'), won = g.home > g.away ? 1 : 0;
+  const last = i => i.split(' ').slice(1).join(' ') || i, ip = o => Math.floor(o / 3) + '.' + o % 3, final = [g.away, g.home], cols = ['AB', 'R', 'H', 'HR', 'RBI', 'BB', 'SO'];
+  let half = '';
+  const plays = g.plays.map(p => {
+    const h = `${p.side ? 'Bottom' : 'Top'} ${p.inning}`, head = h === half ? '' : `<li class="inn">${h}, ${esc(nick(T[p.side]))}</li>`; half = h;
+    const dp = p.made === 2 ? ', double play' : p.made === 3 ? ', triple play' : p.outcome === 7 && !p.made ? ' but reaches on the play' : '';
+    const word = p.outcome === 7 && !p.made ? 'puts it in play and everyone is safe' : WORDS[p.outcome] + dp;
+    const scored = p.scored.filter(i => !(p.outcome === 6 && i === p.spot)).map(i => last(name(p.side, i)));
+    return `${head}<li><span>${name(p.side, p.spot)} ${word}${scored.length ? `. ${scored.join(', ')} score${scored.length > 1 ? '' : 's'}` : ''}</span>${p.runs ? `<span class="runs">${p.score[0]}-${p.score[1]}</span>` : ''}</li>`;
+  }).join('');
+  out.hidden = false;
+  out.innerHTML = `<h2>One possible game</h2><p class="hint">${esc(M.parks[match.venue].name)}. A single roll of the dice, not a forecast.</p>
+    <div class="score">${T.map((t, s) => `<span${s === won ? '' : ' class="lost"'}>${esc(nick(t))} ${final[s]}</span>`).join('')}</div>
+    <div class="scroll"><table class="line"><thead><tr><th></th>${Array.from({ length: g.innings }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>R</th><th>H</th></tr></thead>
+      <tbody>${T.map((t, s) => `<tr><td>${esc(M.team[t].abbr)}</td>${Array.from({ length: g.innings }, (_, i) => `<td>${g.line[s][i] ?? 'x'}</td>`).join('')}<td class="t">${final[s]}</td><td>${g.bat[s].reduce((a, b) => a + b.H, 0)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="two play">${T.map((t, s) => `<div><div class="scroll"><table><thead><tr><th>${esc(nick(t))}</th>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+        <tbody>${g.bat[s].map((b, i) => `<tr><td>${name(s, i)}</td>${cols.map(c => `<td>${b[c]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Pitching</th><th>IP</th><th>H</th><th>R</th><th>BB</th><th>SO</th><th>HR</th></tr></thead>
+        <tbody>${g.pit[s].map((p, i) => p.BF ? `<tr><td>${i ? 'Bullpen' : esc(M.players[match.sides[s].starter].n)}</td><td>${ip(p.outs)}</td>${['H', 'R', 'BB', 'SO', 'HR'].map(c => `<td>${p[c]}</td>`).join('')}</tr>` : '').join('')}</tbody></table></div></div>`).join('')}</div>
+    <details><summary>Play by play</summary><ol class="pbp">${plays}</ol></details>
+    <div class="acts"><button class="btn primary" id="again">Play another</button></div>`;
+  $('#again').addEventListener('click', renderGame);
+}
+
+/* ---------- games by day ---------- */
+let days;
+function startGames() {
+  days = [...new Set(S.games.map(g => g[1]))].sort();
+  const today = key(new Date()), d = $('#day');
+  d.min = days[0]; d.max = days[days.length - 1]; d.value = days.find(x => x >= today) || days[days.length - 1];
+  d.addEventListener('change', renderDay);
+  const step = n => { const now = d.value, list = n > 0 ? days.filter(x => x > now) : days.filter(x => x < now).reverse(); if (list.length) { d.value = list[0]; renderDay(); } };
+  $('#prevDay').addEventListener('click', () => step(-1)); $('#nextDay').addEventListener('click', () => step(1));
+  $('#app').addEventListener('click', e => { const b = e.target.closest('[data-game]'); if (b) { const g = S.games.find(g => g[0] === Number(b.dataset.game)); openMatch(g[4], g[3], g[2]); } });
+  renderDay();
+}
+function renderDay() {
+  const day = $('#day').value, list = S.games.filter(g => g[1] === day), logged = new Map(LOG.games.filter(g => g[0] === day).map(g => [g[1], g]));
+  $('#prevDay').disabled = !(day > days[0]); $('#nextDay').disabled = !(day < days[days.length - 1]);
+  $('#dayOut').innerHTML = `<h2>${day ? nice(day, { weekday: 'long', month: 'long', day: 'numeric' }) : 'Pick a day'}</h2>
+    <p class="hint">${!list.length ? 'No regular-season games on this day.' : logged.size ? 'Odds marked "lineups in" were saved before first pitch, with the real lineups and starters. The rest are for an average day.' : 'Win chances on an average day, whoever pitches. They change once lineups and starters are announced.'}</p>
+    ${list.map(g => {
+      const l = logged.get(g[0]), p = l ? l[5] : B.gameChance(S, g[3], g[4]), h = Math.round(p * 100), done = g.length > 5, row = (id, x, score) => `<p${x > 50 ? ' class="fav"' : ''}><span>${esc(full(id))}</span><span>${x}%</span><span>${done ? score : ''}</span></p>`;
+      return `<div class="game"><div>${row(g[4], 100 - h, g[6])}${row(g[3], h, g[5])}${l || done ? `<small>${[done && 'Final', l && 'lineups in'].filter(Boolean).join(', ')}</small>` : ''}</div>
+        <button class="btn" data-game="${g[0]}" aria-label="Simulate ${esc(nick(g[4]))} at ${esc(nick(g[3]))}">Simulate</button></div>`;
+    }).join('')}`;
+}
+
+/* ---------- track record ---------- */
+function renderRecord() {
+  const r = B.scoreLog(LOG.games), row = (n, x) => `<tr><td>${n}</td><td>${pct1(x.right)}</td><td>${x.logLoss.toFixed(4)}</td></tr>`;
+  $('#live').innerHTML = `<h2>${S.season}, live</h2>` + (r.n ? `<p class="hint">${r.n.toLocaleString('en-US')} games predicted before first pitch and since finished.${r.n < 1000 ? ' Too few to separate good from lucky.' : ''}</p>
+      <div class="scroll"><table><thead><tr><th></th><th>Winners picked</th><th>Log loss</th></tr></thead><tbody>${row('<b>Ballpark</b>', r.ours)}${row('Elo', r.elo)}${row('Usual home win rate', r.home)}</tbody></table></div>`
+    : `<p class="note" style="margin:6px 0 0">Nothing to score yet. Once the season starts, each game's odds are saved before first pitch and never changed afterwards. How they did will show up here.</p>`);
+}
+</script>
+</body>
+</html>
