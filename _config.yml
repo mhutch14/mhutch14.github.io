@@ -7,5 +7,6 @@ exclude:
   - package-lock.json
   - node_modules
   - tests
+  - ballpark-log
   - supabase
   - .gitignore

@@ -45,7 +45,7 @@ Keep the `/pages/` URL for life tools: Supabase sign-in redirects and bookmarks 
 
 ## Ballpark data and engine
 
-`pages/ballpark-core.js` is a copy of the Python engine in github.com/mhutch14/sports-sim. Change the model there first, then here, and refresh `tests/unit/fixtures/ballpark-check.json` with `python -m sportsim.mlb.website --check`; the unit tests compare the two. `pages/ballpark-data/*.json` is written by that command, never by hand. Publish only the simulator's own output, names and the schedule: no betting lines, no bulk player stats, no team logos or player photos. Never present it as betting advice.
+`pages/ballpark-core.js` is a copy of the Python engine in github.com/mhutch14/sports-sim. Change the model there first, then here, and refresh `tests/unit/fixtures/ballpark-check.json` with `python -m sportsim.mlb.website --check`; the unit tests compare the two. `pages/ballpark-data/*.json` is written by that command, never by hand: `.github/workflows/ballpark.yml` runs it every morning on `master` and saves odds in `ballpark-log/` on game days (never change those lines), so pull before you work here. That job uses sports-sim's `main`. Publish only the simulator's own output, names and the schedule: no betting lines, no bulk player stats, no team logos or player photos. Never present it as betting advice.
 
 ## Privacy
 

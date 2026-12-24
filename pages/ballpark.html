@@ -296,9 +296,9 @@ const file = n => fetch('ballpark-data/' + n + '.json', { cache: 'no-cache' }).t
 Promise.all(['model', 'season', 'log'].map(file)).then(([m, s, l]) => {
   M = B.load(m); S = s; LOG = l; RANK = B.ranks(M); byId = Object.fromEntries(S.teams.map(t => [t.id, t]));
   const made = new Date(S.updated).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-  const played = S.games.some(g => g.length > 5), old = !played ? '' : (Date.now() - new Date(S.updated)) / 864e5 > 3 ? ' <b>These numbers are more than three days old.</b>' : '';
+  const played = S.games.some(g => g.length > 5), old = (Date.now() - new Date(S.updated)) / 864e5 > 3 ? ' <b>These numbers are more than three days old.</b>' : '';
   $('#fresh').innerHTML = played ? `The ${S.season} season, with results through the morning of <b>${nice(S.date)}</b>. Updated ${made}.${old}`
-    : `An early look at ${S.season}, using rosters as of <b>${made}</b>. Unsigned free agents aren't on any team yet, and injuries aren't known. Opening Day is ${nice(S.games[0][1], { month: 'long', day: 'numeric' })}.`;
+    : `An early look at ${S.season}, using rosters as of <b>${made}</b>. Unsigned free agents aren't on any team yet, and injuries aren't known. Opening Day is ${nice(S.games[0][1], { month: 'long', day: 'numeric' })}.${old}`;
   $('#app').hidden = false;
   startStandings(); startTeam(); startMatchup(); startGames(); renderRecord();
   route();

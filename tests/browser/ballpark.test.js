@@ -1,5 +1,8 @@
 // Browser tests for Ballpark, the baseball simulator (pages/ballpark.html). Run: npm run test:browser
+// They use a copy of the data from before the 2027 season (fixtures/ballpark-data), because the live files change
+// every day. The unit tests check the live files.
 const test = require("node:test");
+const path = require("node:path");
 const assert = require("node:assert/strict");
 const { startServer, launch, openPage, hasSideScroll, PHONE } = require("./helpers");
 
@@ -7,8 +10,12 @@ let server, browser;
 test.before(async () => { server = await startServer(); browser = await launch(); });
 test.after(async () => { await browser?.close(); await server?.close(); });
 
+const pinned = name => path.join(__dirname, "fixtures/ballpark-data", name + ".json");
+const pin = page => page.route("**/ballpark-data/*.json", route => route.fulfill({ path: pinned(route.request().url().match(/(\w+)\.json/)[1]) }));
+
 async function ballpark(hash = "", opts) {
   const page = await openPage(browser, server.url, opts);
+  await pin(page);
   await page.goto(server.url + "/pages/ballpark.html" + hash);
   await page.waitForSelector("#app:not([hidden])");
   return page;
@@ -141,9 +148,9 @@ test("games: starts on Opening Day or later, steps by day, and sends a game to t
 
 test("in season: records, final scores, saved odds and the live score show up", async () => {
   const page = await openPage(browser, server.url);
-  let g;
+  await pin(page);
   await page.route("**/ballpark-data/season.json", async route => {
-    const s = await (await route.fetch()).json(); g = s.games[0]; g.push(5, 3); s.date = "2027-03-25"; s.updated = new Date().toISOString();
+    const s = structuredClone(require(pinned("season"))), g = s.games[0]; g.push(5, 3); s.date = "2027-03-25"; s.updated = new Date().toISOString();
     s.teams.find(t => t.id === g[3]).w = 1; s.teams.find(t => t.id === g[4]).l = 1;
     await route.fulfill({ json: s });
   });
@@ -156,6 +163,17 @@ test("in season: records, final scores, saved odds and the live score show up", 
   await page.click("#t-record");
   assert.match(await page.locator("#live").innerText(), /1 games? predicted[\s\S]*100\.0%/);
   await done(page);
+});
+
+test("warns when the numbers are old", async () => {
+  for (const [days, warns] of [[1, false], [5, true]]) {
+    const page = await openPage(browser, server.url);
+    await pin(page);
+    await page.route("**/ballpark-data/season.json", route => route.fulfill({ json: { ...require(pinned("season")), updated: new Date(Date.now() - days * 864e5).toISOString() } }));
+    await page.goto(server.url + "/pages/ballpark.html"); await page.waitForSelector("#app:not([hidden])");
+    assert.equal(/more than three days old/.test(await page.locator("#fresh").innerText()), warns);
+    await done(page);
+  }
 });
 
 test("says so when the data doesn't load", async () => {

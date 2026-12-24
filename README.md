@@ -39,7 +39,7 @@ MLB projections and a game simulator, from [sports-sim](https://github.com/mhutc
 - **Matchup:** pick two teams, starters, lineups, a ballpark and the weather. It plays 20,000 games in your browser and shows win odds, runs, an over/under and series odds. **Play one game** gives a box score and play by play.
 - **Games:** every game of the schedule by day with win chances. **Simulate** sends one to Matchup.
 - **Track record:** how past predictions did, and during the season how the saved daily odds are doing.
-- **Keeping it current:** the numbers are files in `pages/ballpark-data/`, and the page says how old they are. To refresh them, in a copy of sports-sim next to this repo run `python -m sportsim.mlb.website --season 2027 --update --out ../mhutch14.github.io/pages/ballpark-data`, then commit. Never put betting lines or real player stats in there.
+- **Keeping it current:** a free GitHub job (`.github/workflows/ballpark.yml`) does it. Every morning it refreshes rosters, results and projections. On game days, from Opening Day, it looks every 20 minutes for posted lineups and saves those games' odds in `ballpark-log/<season>.csv` before first pitch. GitHub emails you if a run fails, and the page says so if its numbers are more than three days old. To run it now: **Actions → Ballpark data → Run workflow**. To stop it: **Disable workflow** in the ⋯ menu there.
 
 ### Streak (habit tracker)
 - **Two columns:** *Building* for habits you want more of (tick the day you do it) and *Quitting* for habits you want to stop (tick the day you stayed clear of it).
@@ -147,7 +147,9 @@ pages/ballpark.html         Ballpark: MLB projections and game simulator (UI)
 pages/ballpark-core.js      The simulator with no DOM access: a copy of the Python engine in sports-sim, box scores,
                             odds, playing out a season. Used by the page and the unit tests.
 pages/ballpark-data/        model.json (projections, parks, lineups), season.json (standings, schedule), log.json
-                            (odds saved before games). Written by `python -m sportsim.mlb.website`; don't edit by hand.
+                            (odds saved before games). Written every morning by the job below; don't edit by hand.
+ballpark-log/               The odds as they were saved before each game, one file per season. Never change a line.
+.github/workflows/ballpark.yml   The daily job that keeps both current.
 pages/streak.html           Streak: habit tracker with schedules, streaks and a calendar (UI)
 pages/streak-core.js        Streak logic with no DOM access: schedules, streaks, consistency, due today,
                             cleaning saved data, example habits. Used by the page and the unit tests.
@@ -237,7 +239,7 @@ npm run test:all
 
 What's covered, by tool (all test data is made up):
 
-| Area | Unit tests (120) | Browser tests (117) |
+| Area | Unit tests (120) | Browser tests (118) |
 |---|---|---|
 | Whole site | | Every page loads with no errors, has the shared nav and footer, and fits a phone in dark mode; every internal link works; the theme switch cycles and is remembered; the home page leads with "Odds & Ends" and the tools. |
 | Resume | | Mark's name as the heading; email, GitHub and LinkedIn shown; no phone, street address or clearance; email not in the HTML source; Copy email; print button; menu, footer and buttons hidden when printing. |
