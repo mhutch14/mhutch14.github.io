@@ -1,0 +1,94 @@
+# Keeps the Ballpark page (pages/ballpark.html) current. Free: GitHub doesn't charge public repositories.
+#
+#   refresh   every morning, 6 AM Eastern in summer: rosters, schedule, results and new projections
+#   log       every 20 minutes on game days: saves each game's odds once its lineups are posted,
+#             before first pitch, in ballpark-log/<season>.csv. Saved lines are never changed.
+#
+# The code is github.com/mhutch14/sports-sim, main branch. Pull requests that change this file do a trial
+# run of both that saves nothing (with sports-sim's branch of the same name, if there is one).
+# To run it by hand: Actions tab, Ballpark data, Run workflow. To stop it: the ... menu there, Disable workflow.
+# If a run fails, GitHub emails the repository's owner.
+name: Ballpark data
+
+on:
+  schedule:
+    - cron: "13 10 * * *"
+    - cron: "7,27,47 14-23 * 3-10 *"
+    - cron: "7,27,47 0-2 * 3-10 *"
+  workflow_dispatch:
+    inputs:
+      what:
+        type: choice
+        options: [refresh, log]
+        default: refresh
+  pull_request:
+    paths: [.github/workflows/ballpark.yml]
+
+permissions:
+  contents: write
+  pages: write
+
+# One at a time, so that two runs never save at once
+concurrency:
+  group: ballpark-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      REFRESH: ${{ github.event.schedule == '13 10 * * *' || inputs.what == 'refresh' || github.event_name == 'pull_request' }}
+      LOG: ${{ (github.event_name == 'schedule' && github.event.schedule != '13 10 * * *') || inputs.what == 'log' || github.event_name == 'pull_request' }}
+      SAVE: ${{ github.event_name != 'pull_request' }}
+      TZ: America/New_York
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the simulator
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          url=https://github.com/mhutch14/sports-sim.git
+          { [ -n "$BRANCH" ] && git clone -q --depth 1 --branch "$BRANCH" "$url" "$RUNNER_TEMP/sim"; } || git clone -q --depth 1 "$url" "$RUNNER_TEMP/sim"
+          echo "SIM=$RUNNER_TEMP/sim" >> "$GITHUB_ENV"
+          echo "DAY=$(date +%F)" >> "$GITHUB_ENV"
+          echo "YEAR=$(date +%Y)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -e "$SIM"
+      # The downloaded baseball data, about 5 MB. Without it a run downloads everything again, about 25 minutes
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/sim/data
+          key: ballpark-${{ env.DAY }}-${{ env.REFRESH == 'true' && 'refresh' || 'log' }}
+          restore-keys: ballpark-
+      - name: New projections
+        if: env.REFRESH == 'true'
+        run: python -m sportsim.mlb.website --update --out pages/ballpark-data --logs ballpark-log
+      - name: Save today's odds
+        if: env.LOG == 'true'
+        run: |
+          mkdir -p ballpark-log
+          python -m sportsim.mlb.daily run --log "$PWD/ballpark-log/$YEAR.csv"
+          if [ -f "ballpark-log/$YEAR.csv" ]; then
+            python -m sportsim.mlb.website --season "$YEAR" --log-only --logs ballpark-log --out pages/ballpark-data
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the page still works with the new data
+        run: npm test
+      - name: Publish
+        if: env.SAVE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add pages/ballpark-data
+          if [ -d ballpark-log ]; then git add ballpark-log; fi
+          if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Ballpark: $([ "$REFRESH" = true ] && echo 'new projections' || echo 'odds saved before games')"
+          for try in 1 2 3; do git pull -q --rebase && git push -q && break; [ $try = 3 ] && exit 1; sleep 5; done
+          # GitHub doesn't rebuild the site for a workflow's own commits, so ask for it
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

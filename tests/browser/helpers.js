@@ -77,6 +77,6 @@ function hasSideScroll(page) {
 }
 
 const PHONE = { width: 390, height: 844 };
-const PAGES = ["/", "/resume/", "/pages/", "/pages/budget.html", "/pages/meal-plan.html", "/pages/timesheet.html", "/pages/waypoint.html", "/pages/forge.html", "/pages/streak.html"];
+const PAGES = ["/", "/resume/", "/pages/", "/pages/budget.html", "/pages/meal-plan.html", "/pages/timesheet.html", "/pages/waypoint.html", "/pages/forge.html", "/pages/streak.html", "/pages/ballpark.html"];
 
 module.exports = { ROOT, startServer, launch, openPage, fakeSupabase, hasSideScroll, PHONE, PAGES };

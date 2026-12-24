@@ -1,6 +1,6 @@
 # mhutch14.github.io
 
-**Odds & Ends**, Mark Hutchinson's personal website: a set of **life tools** for day-to-day planning, like a habit tracker (**Streak**), a workout planner (**Forge**), a travel credit card picker (**Waypoint**), a work time sheet (**TimeSheet**), a monthly budget (**Ledger**) and a weekly meal plan with a grocery checklist (**Mise**), plus an online **resume**. Tool data can sync between phone and laptop.
+**Odds & Ends**, Mark Hutchinson's personal website: a set of **life tools** for day-to-day planning, like a baseball simulator (**Ballpark**), a habit tracker (**Streak**), a workout planner (**Forge**), a travel credit card picker (**Waypoint**), a work time sheet (**TimeSheet**), a monthly budget (**Ledger**) and a weekly meal plan with a grocery checklist (**Mise**), plus an online **resume**. Tool data can sync between phone and laptop.
 
 **Live site: https://mhutch14.github.io**
 
@@ -9,6 +9,7 @@
 | Home | https://mhutch14.github.io/ |
 | Resume | https://mhutch14.github.io/resume/ |
 | Tools | https://mhutch14.github.io/pages/ |
+| Ballpark (baseball simulator) | https://mhutch14.github.io/pages/ballpark.html |
 | Streak (habit tracker) | https://mhutch14.github.io/pages/streak.html |
 | Forge (workout planner) | https://mhutch14.github.io/pages/forge.html |
 | Waypoint (travel card picker) | https://mhutch14.github.io/pages/waypoint.html |
@@ -30,6 +31,15 @@
 - Shows experience, education, skills and contact links (email, GitHub, LinkedIn).
 - **Copy** next to the email puts the address on your clipboard.
 - **Print or save as PDF** opens your browser's print dialog with a clean, print-friendly layout (menu, footer and buttons are hidden on paper).
+
+### Ballpark (baseball simulator)
+MLB projections and a game simulator, from [sports-sim](https://github.com/mhutch14/sports-sim). Nothing to sign in to; your last team and matchup are remembered in that browser.
+- **Standings:** projected wins with a likely range (8 in 10 simulated seasons land inside it), and division, playoff and title odds, by division, league or all 30. **Play out one season** rolls the dice once, October included.
+- **Teams:** pick a team for its win projection, how often each win total comes up, your own over/under number, strengths, likely lineup and pitching, and next games. Link straight to a team with `ballpark.html#team-nyy`.
+- **Matchup:** pick two teams, starters, lineups, a ballpark and the weather. It plays 20,000 games in your browser and shows win odds, runs, an over/under and series odds. **Play one game** gives a box score and play by play.
+- **Games:** every game of the schedule by day with win chances. **Simulate** sends one to Matchup.
+- **Track record:** how past predictions did, and during the season how the saved daily odds are doing.
+- **Keeping it current:** a free GitHub job (`.github/workflows/ballpark.yml`) does it. Every morning it refreshes rosters, results and projections. On game days, from Opening Day, it looks every 20 minutes for posted lineups and saves those games' odds in `ballpark-log/<season>.csv` before first pitch. GitHub emails you if a run fails, and the page says so if its numbers are more than three days old. To run it now: **Actions → Ballpark data → Run workflow**. To stop it: **Disable workflow** in the ⋯ menu there.
 
 ### Streak (habit tracker)
 - **Two columns:** *Building* for habits you want more of (tick the day you do it) and *Quitting* for habits you want to stop (tick the day you stayed clear of it).
@@ -104,7 +114,7 @@ Browser ──(HTML/CSS/JS)── GitHub Pages (this repo, public)
 ```
 
 ### Look and feel
-The site is called **Odds & Ends**: the home page leads with the tools, and the resume is one section of the site. Each tool has a short name (Streak, Forge, Waypoint, TimeSheet, Ledger, Mise) with a plain description next to it.
+The site is called **Odds & Ends**: the home page leads with the tools, and the resume is one section of the site. Each tool has a short name (Ballpark, Streak, Forge, Waypoint, TimeSheet, Ledger, Mise) with a plain description next to it.
 
 Modeled on modern product sites like apple.com: light gray and white (true black in dark mode), near-black text, one blue used only for clickable things, the device's system font (San Francisco on Apple devices, with Inter as the fallback), pill-shaped buttons and borderless rounded cards. Every color is a CSS variable ("token") in `assets/site.css`, defined once for light and once for dark, so pages never hard-code colors.
 
@@ -133,6 +143,13 @@ pages/budget-core.js        Budget logic with no DOM access: parsing, money form
                             totals, import checks, example data. Used by the page and the unit tests.
 pages/meal-plan.html        Mise: weekly meal plan, recipes and grocery checklist (UI)
 pages/meal-plan-core.js     Mise content (week, prep, recipes, grocery list) and grocery logic: progress, copy text
+pages/ballpark.html         Ballpark: MLB projections and game simulator (UI)
+pages/ballpark-core.js      The simulator with no DOM access: a copy of the Python engine in sports-sim, box scores,
+                            odds, playing out a season. Used by the page and the unit tests.
+pages/ballpark-data/        model.json (projections, parks, lineups), season.json (standings, schedule), log.json
+                            (odds saved before games). Written every morning by the job below; don't edit by hand.
+ballpark-log/               The odds as they were saved before each game, one file per season. Never change a line.
+.github/workflows/ballpark.yml   The daily job that keeps both current.
 pages/streak.html           Streak: habit tracker with schedules, streaks and a calendar (UI)
 pages/streak-core.js        Streak logic with no DOM access: schedules, streaks, consistency, due today,
                             cleaning saved data, example habits. Used by the page and the unit tests.
@@ -222,10 +239,11 @@ npm run test:all
 
 What's covered, by tool (all test data is made up):
 
-| Area | Unit tests (105) | Browser tests (103) |
+| Area | Unit tests (120) | Browser tests (118) |
 |---|---|---|
 | Whole site | | Every page loads with no errors, has the shared nav and footer, and fits a phone in dark mode; every internal link works; the theme switch cycles and is remembered; the home page leads with "Odds & Ends" and the tools. |
 | Resume | | Mark's name as the heading; email, GitHub and LinkedIn shown; no phone, street address or clearance; email not in the HTML source; Copy email; print button; menu, footer and buttons hidden when printing. |
+| Ballpark | Chances, win odds and runs match the Python engine on 15 games (`tests/unit/fixtures/ballpark-check.json`), box scores that add up, series and over/under odds, playing out a season, scoring the log, complete data with no betting lines. | Standings and grouping, one season, team links and Back, over/under, matchup changes, lineup swaps, weather, box score, games by day, in-season view with made-up results, missing data, phone layout. |
 | Streak | Dates across month and year ends, reading and writing schedules, daily, set-day and weekly streaks (today doesn't break one; a short week does), best streak, consistency since the start date, due today, cleaning saved data, example data. | Example habits, ticking today and reload, fixing a past day, adding a weekly habit, the Quitting column, edit to set weekdays, delete with Keep it, quick add, phone layout, sync upload and loading from another device. |
 | Forge | Plan builder (splits by goal and days, reps by goal, exercises by session length, equipment limits, 7-day plans), plan start date, move, swap, missed days and rolling forward, weight suggestions, personal bests, week stats, log drafts, saved-state loading. | Example plan, plan setup and preview, missed-workout roll-forward, log from plan with history and bests, next week's weight suggestion, move and swap, cardio log, two-tap delete, empty-workout message, reload, phone layout, sync. |
 | Waypoint | Scoring (fee limit, airline-first ranking, poor ratios, rent, Chase 5/24, reasons), airline lookup (including Unconfirmed status), compare filters, data-age warning, checks on every reference, ratio and link in the card data. | Data date and old-data warning, top 3 with reasons, airline-first ranking, fee limit and show all, 5/24 warning, remembered answers, compare by bank, airline lookup, phone layout. |
